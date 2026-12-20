@@ -13,7 +13,7 @@ export default function CompanyHome() {
   async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget;setBusy(true);try{const r=await fetch("/api/public/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(form)))});if(!r.ok)throw Error();setStatus("Zapisano zgłoszenie.");form.reset();}catch{setStatus("Formularz niedostępny. Zadzwoń do nas.");}finally{setBusy(false);}}
   return (
     <main style={{maxWidth:960,margin:"auto",padding:"32px 20px",fontFamily:"system-ui",lineHeight:1.6}}>
-      <Head><title>Qualitet Shop | Sklep internetowy</title><meta name="description" content="QualitetMarket — sklep i kontakt firmowy."/></Head>
+      <Head><title>QUALITET Shop | QUALITET MARKET GROUP</title><meta name="description" content="Sklep internetowy QUALITET MARKET GROUP. Katalog produktow i kontakt firmowy."/><link rel="canonical" href="https://shop-qualitetmarket.org/"/></Head>
       <header style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:16}}><strong>QUALITET SHOP</strong><nav aria-label="Platforma QUALITET" style={{display:"flex",gap:14,flexWrap:"wrap"}}><a href="https://qualitet-market.com/">Market</a><a href="https://tv.qualitet-market.com/">QUALITET TV</a><Link href="/dashboard">Panel sklepu</Link></nav></header>
       <section style={{background:"#14263c",color:"white",padding:"40px 24px",borderRadius:20,margin:"24px 0"}}>
         <h1>Witaj w Qualitet Shop</h1><p>Sklep internetowy QualitetMarket. Przeglądaj dostępne produkty.</p><a style={{color:"#b7f4df"}} href="https://qualitet-market.com/">Portal firmowy</a>
