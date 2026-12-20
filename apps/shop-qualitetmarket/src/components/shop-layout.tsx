@@ -87,6 +87,7 @@ export default function ShopLayout({
           {children}
         </section>
       </div>
+    <footer className="shop-company-footer">QUALITET MARKET GROUP. Henryk Ślusarski</footer>
     </main>
   );
 }

@@ -10,16 +10,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function safeUrl(value: unknown, fallback: string) {
-  if (typeof value !== "string" || !value.trim()) return fallback;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export async function GET() {
   return NextResponse.json(
     { configured: isStripeConfigured() },
@@ -58,14 +48,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const allowedPrices = new Set((process.env.STRIPE_ALLOWED_PRICE_IDS ?? "").split(",").map(v => v.trim()).filter(Boolean));
+  if (!allowedPrices.has(priceId)) return NextResponse.json({ error: "Price not approved." }, { status: 403 });
+  let origin: string;
+  try {
+    const configured = new URL(process.env.QUALITET_CHECKOUT_ORIGIN ?? "");
+    if (configured.protocol !== "https:" || configured.username || configured.password || configured.pathname !== "/" || configured.search || configured.hash) throw new Error("Invalid origin");
+    origin = configured.origin;
+  } catch {
+    return NextResponse.json({ error: "Checkout origin not configured." }, { status: 503 });
+  }
   try {
     const session = await createSubscriptionCheckout({
       priceId,
       userId: auth.user._id,
       email: auth.user.email,
-      successUrl: safeUrl(parsed.body.successUrl, `${origin}/portal?checkout=success`),
-      cancelUrl: safeUrl(parsed.body.cancelUrl, `${origin}/portal?checkout=cancel`),
+      successUrl: `${origin}/portal?checkout=success`,
+      cancelUrl: `${origin}/portal?checkout=cancel`,
     });
     return NextResponse.json(session, {
       headers: { "Cache-Control": "no-store" },

@@ -101,11 +101,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "push") {
-      const branch = await runGit(["branch", "--show-current"]);
-      if (branch !== productionBranch) return NextResponse.json({ error: "Push jest dozwolony wyłącznie z gałęzi master." }, { status: 409 });
-      const result = await runGit(["push", "origin", productionBranch]);
-      await writeAuditLog({ actorId: auth.user._id, action: "owner.git.push", entity: "git", entityId: productionBranch });
-      return NextResponse.json({ success: true, result: result || "Push do origin/master zakończony." });
+      return NextResponse.json({ error: "Direct push disabled. Use reviewed pull requests." }, { status: 403 });
     }
 
     if (action === "pull") {
