@@ -40,13 +40,13 @@ export async function partners(db){
       throw Error("product");
     const item=normalizeShopProductInput({sku:source?source.slug+":"+sku:sku,name:raw.name,
       price:raw.priceGrosze/100,currency:"PLN",status:"draft"});
-    if(!source&&sku.includes(":"))throw Error("reserved");
+    if(!source&&(sku.includes(":")||(store.slug==="dmr-demo"&&sku.startsWith("DMR-"))))throw Error("reserved");
     const storeId=String(store._id),ownerUserId=store.ownerUserId;
-    await products.updateOne({storeId,ownerUserId,sku:item.sku},{$set:{...item,source:source?.slug??null,
+    await products.updateOne({storeId,ownerUserId,sku:item.sku},{$set:{...item,source:source?.slug??null,...(source&&raw.simulation?{stock:raw.stock,simulation:raw.simulation}:{}),
       updatedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true});
   }
   const list=async store=>products.find({storeId:String(store._id),ownerUserId:store.ownerUserId},
-    {projection:{_id:0,name:1,sku:1,price:1,source:1}}).sort({sku:1}).toArray();
+    {projection:{_id:0,name:1,sku:1,price:1,source:1,stock:1,simulation:1}}).sort({sku:1}).toArray();
   const key=()=>randomBytes(24).toString("hex");
   const owner=key(),tokens=new Map(),links=new Map();
   function link(store){

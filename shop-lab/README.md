@@ -37,3 +37,8 @@ Raport pokazuje płatności według daty lokalnego potwierdzenia w strefie Europ
 W shop-lab po npm ci ustaw MONGODB_URI na lokalną bazę w formie mongodb://127.0.0.1:27017/shop_lab i uruchom npm run partner. Otwórz adres z terminala. Jest to lokalna symulacja bez logowania. Każdy prywatny link daje dostęp do odpowiedniego panelu do końca procesu. Nie udostępniaj adresów.
 
 Dodaj profil hurtowni lub producenta, wprowadź produkt i SKU. W panelu sprzedawcy wybierz dostawcę i zaimportuj katalog. Ponowienie odświeża nazwy i ceny, bez usuwania brakujących pozycji. Dane pozostają w partner_demo_stores i partner_demo_products. Import obejmuje wyłącznie lokalne szkice demonstracyjne, bez zewnętrznych API. Kolejność promocji liczy tylko profile sprzedawców. Rabat 60% trwa trzy miesiące kalendarzowe od utworzenia profilu w UTC. Panel nie zmienia opłat ani prowizji.
+
+## Import demonstracyjny DMR
+Po uruchomieniu panelu PARTNER dodaj hurtownię dmr-demo. W drugim terminalu z tym samym lokalnym MONGODB_URI uruchom w shop-lab polecenie `node supplier.mjs /ścieżka/demo.json 2300 2000 500 --watch`. Argumenty w punktach bazowych to przykładowy VAT, docelowa marża na sprzedaży netto i prowizja liczona od brutto. To wyłącznie symulacja bez rozliczeń. Korzystaj z fikcyjnego formatu items z ETAPU 10. Nie podłączono API DMR.
+
+W panelu sprzedawcy zaimportuj hurtownię. Proces sprawdza zmiany pliku co minutę, aktualizuje istniejące kopie po SKU. Nowe SKU wymagają ponownego importu w panelu. Odśwież stronę po aktualizacji. Brak produktu w pliku nie usuwa wpisu. Błąd formatu zatrzymuje proces przed zapisem. Operacje MongoDB nie są transakcją, po błędzie zapisu ponów synchronizację. Nie używaj starych stanów do sprzedaży. Bez opcji --watch program wykonuje pojedynczy import.

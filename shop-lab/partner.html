@@ -31,7 +31,14 @@ async function refresh(){
   el("#product").hidden=false;el("#import").hidden=!d.suppliers.length;
   el("#sources").replaceChildren(...d.suppliers.map(s=>new Option(s.name,s.slug)));
   if(!d.items.length)add(list,"p","Katalog jest pusty.");
-  for(const p of d.items){const line=add(list,"article","");add(line,"b",p.name);add(line,"span",p.sku);add(line,"strong",p.price.toLocaleString("pl-PL",{style:"currency",currency:"PLN"}))}
+  for(const p of d.items){const line=add(list,"article","");add(line,"b",p.name);add(line,"span",p.sku);
+ if(p.simulation){
+  const pln=n=>(n/100).toFixed(2).replace(".",",")+" zł";
+  add(line,"span",p.stock===0?"Niedostępny":"Stan: "+p.stock);
+  add(line,"span","Koszt netto "+pln(p.simulation.cost)+" · Marża przed prowizją "+p.simulation.marginBps/100+"%");
+  add(line,"span","Prowizja "+pln(p.simulation.fee)+" · Po kosztach i prowizji "+pln(p.simulation.afterFee));
+ }
+ add(line,"strong",p.price.toLocaleString("pl-PL",{style:"currency",currency:"PLN"}))}
  }
 }
 for(const form of document.forms)form.onsubmit=async e=>{

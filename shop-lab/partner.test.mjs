@@ -1,3 +1,4 @@
+import {sync} from "./supplier.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MongoMemoryServer} from "mongodb-memory-server-core";
@@ -38,4 +39,25 @@ test("private partner catalogs and repeat imports",async t=>{
  assert.deepEqual(await list(c),[]);
  assert.equal((await post(b+"product",{name:"Test",sku:"AA",priceGrosze:-1})).status,400);
  assert.match(await (await fetch(origin+b)).text(),/data:image\/png;base64,iVBOR/);
+
+ const dmr=await make("Hurtownia","dmr-demo");
+ const feed={items:Array.from({length:10},(_,i)=>({kod:String(i).padStart(3,"0"),
+   nazwa:"Produkt testowy "+i,cena:"10,0"+i,stan:i,waluta:"PLN",rodzaj:"netto"}))};
+ const rates={vatBps:2300,marginBps:2000,commissionBps:500};
+ assert.deepEqual(await sync(db,feed,rates),{received:10,available:9,updated:0});
+ assert.equal((await list(dmr))[0].simulation.afterFee,173);
+ assert.equal((await post(b+"import",{slug:"dmr-demo"})).status,200);
+ assert.equal((await list(b)).length,11);
+ feed.items[0].stan=44;
+ feed.items[0].cena="20,00";
+ await assert.rejects(sync(db,{items:[...feed.items,feed.items[0]]},rates));
+ await assert.rejects(sync(db,{items:[...feed.items,{...feed.items[0],stan:-1}]},rates));
+ assert.equal((await list(dmr))[0].stock,0);
+ assert.equal((await sync(db,feed,rates)).updated,10);
+ const imported=(await list(b)).find(p=>p.sku==="dmr-demo:DMR-000");
+ assert.equal(imported.price,30.75);
+ assert.equal(imported.stock,44);
+ assert.equal((await list(b)).length,11);
+ assert.deepEqual(await list(c),[]);
+ assert.equal((await db.collection("partner_demo_products").countDocuments({status:{$ne:"draft"}})),0);
 });
