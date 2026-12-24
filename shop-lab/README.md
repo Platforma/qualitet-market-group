@@ -4,6 +4,12 @@ W katalogu shop-lab użyj Node 24 i npm ci. npm run runtime buduje projekt i uru
 
 MONGOMS_SYSTEM_BINARY=/ścieżka/do/mongod npm test uruchamia osobny test Node z tymczasowym MongoDB na 127.0.0.1. Sprawdzono MongoDB 7.0.24. Test korzysta z danych fikcyjnych oraz jsdom i usuwa bazę po zakończeniu. Nie wymaga Atlas ani danych dostępowych.
 
-Zakres obejmuje stronę główną, katalog, dane firmy, kontakt i ikonę. Komponent spotów TV jest na stronie, ale endpoint reklam, panel sklepu, marketplace, zamówienia i płatności pozostają poza próbą. Zależności vinext i React 19.3.1 są izolowane od właściwego sklepu. Bez przypisanych domen.
+Zakres obejmuje stronę główną, katalog, dane firmy, kontakt i ikonę. Komponent spotów TV jest na stronie, ale endpoint reklam, panel sklepu, marketplace, zamówienia produkcyjne i płatności pozostają poza próbą. Zależności vinext i React 19.3.1 są izolowane od właściwego sklepu. Bez przypisanych domen.
 
 Przed wdrożeniem sprawdź komunikację workerd z osobnym klastrem testowym przy ograniczonym dostępie sieciowym, obsługę kolejnych żądań i połączeń MongoDB, limity bezpłatnego planu oraz pełny zestaw tras. Odpowiedź 503 bez PUBLIC_STORE_ID jest oczekiwana. Nie używaj tej wersji jako zastępstwa sklepu produkcyjnego.
+
+## Zamówienia lokalne
+
+Test npm test ustawia własną bazę shop_lab i flagi w procesie testowym. W domyślnej kompilacji endpoint /api/public/test-orders zwraca 404. Przycisk wymaga NEXT_PUBLIC_SHOP_TEST_ORDERS=true podczas budowy. Serwer wymaga SHOP_TEST_ORDERS=true, MONGODB_DATABASE=shop_lab, MONGODB_URI lokalnego MongoDB na 127.0.0.1 oraz PUBLIC_STORE_ID aktywnego sklepu z ownerUserId. Dopuszczone są tylko lokalne żądania HTTP z tego samego źródła.
+
+Numer QM-TEST oznacza próbę bez wysyłki i płatności. Klucz ponowienia jest przechowywany w pamięci widoku do potwierdzenia, zmiany koszyka lub odświeżenia strony. Serwer sprawdza ceny i przypisuje sprzedawcę na podstawie sklepu. Funkcje zmiany statusu i przygotowania kwoty są wewnętrzne, bez publicznych tras. Status realizacji w tej symulacji jest niezależny od płatności. Przed wykorzystaniem w sprzedaży potrzebne będą m.in. uwierzytelniony panel, weryfikacja płatności i obsługa dostępności towaru.
