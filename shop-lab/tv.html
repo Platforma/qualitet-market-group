@@ -1,0 +1,94 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUALITET TV • Kampanie</title>
+<style>
+*{box-sizing:border-box}body{max-width:1120px;margin:auto;padding:4vw;background:#091628;color:#f1f7ff;font:16px/1.5 system-ui}
+header,form,article{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{font-weight:750;letter-spacing:1px}img{border-radius:15px}
+small{margin-left:auto;color:#8ce7ce}h1{font-size:clamp(28px,5vw,46px);margin-bottom:0}p,label{color:#bed1e5}
+form,article,aside{background:#122741;padding:20px;border-radius:16px;border:1px solid #2d4866;margin-bottom:12px}
+form{align-items:end}label{flex:1;min-width:min(240px,100%)}input,select,button{font:inherit;border:1px solid #55718c;border-radius:10px;padding:10px;background:#0b1b30;color:white}
+input,select{width:100%;display:block}button{background:#96efd8;color:#07253a;font-weight:650;cursor:pointer}
+article b{flex:1;overflow-wrap:anywhere}#msg{color:#94efda}aside{text-align:center;background:linear-gradient(125deg,#143852,#0d253e)}video{width:100%;max-height:360px}#summary{color:#95f0db;font-size:19px}
+</style>
+<header><img width="54" height="54" src="logo" alt="QUALITET">QUALITET TV <small>OWNER · TEST LOKALNY</small></header>
+<h1>Kampanie reklamowe</h1><p id="summary"></p>
+<aside><img id="house" width="100" src="logo" alt="QUALITET"><video hidden controls muted playsinline></video>
+<h2 id="spot"></h2><p id="item"></p><button id="details" hidden>Sprawdź produkt</button><p id="card" hidden></p><button id="next">Następny spot</button></aside>
+<h2>Pakiet miesięczny</h2><p>Miesiąc od utworzenia. Bez pobierania opłat. Wybierz własny spot MP4 do 8 MiB.</p>
+<form><label>Partner<select id="partner" required></select></label><label>Produkt<select id="product" required></select></label>
+<label>Tytuł<input id="title" maxlength="100" required></label><label>Cena pakietu w zł<input id="price" type="number" step="0.01" min="0" required></label>
+<label>Spot<input id="clip" type="file" accept="video/mp4" required></label><button>Dodaj do zatwierdzenia</button></form>
+<p role="status" id="msg"></p><h2>Emisja i statystyki</h2><section></section>
+<script>
+const el=s=>document.querySelector(s),money=n=>(n/100).toLocaleString("pl-PL",{style:"currency",currency:"PLN"});
+let partners=[],current="",stamp=0;
+const video=el("video");
+async function api(path,body){
+ const r=await fetch("./"+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+ if(!r.ok)throw Error();return r.json()
+}
+function error(){el("#msg").textContent="Sprawdź dane, plik MP4 i połączenie z lokalnym panelem."}
+function selectProducts(){
+ const id=el("#product").value,items=partners.find(p=>p._id===el("#partner").value)?.items||[];
+ el("#product").replaceChildren(...items.map(p=>new Option(p.name+" · "+p.sku,p._id)));
+ if(items.some(p=>p._id===id))el("#product").value=id;
+ el("form button").disabled=!items.length;
+ el("#msg").textContent=items.length?"":"Dodaj profil producenta lub sprzedawcy i produkt w PARTNER 360."
+}
+async function refresh(){
+ const d=await api("dashboard"),prev=el("#partner").value;
+ partners=d.partners;el("#partner").replaceChildren(...partners.map(p=>new Option(p.name,p._id)));
+ if(partners.some(p=>p._id===prev))el("#partner").value=prev;
+ selectProducts();const list=el("section");list.replaceChildren();let amount=0,plays=0;
+ for(const c of d.campaigns){
+  const ended=c.end<=d.now,views=d.counts.find(x=>x._id===c._id)?.count||0;
+  if(c.approved&&!ended)amount+=c.amount;
+  plays+=views;
+  const row=document.createElement("article"),name=document.createElement("b"),button=document.createElement("button");
+  name.textContent=c.title+" · "+c.advertiser+" · "+c.product;
+  row.append(name,document.createTextNode(money(c.amount)+" · Odtworzenia: "+views+" · Do "+new Date(c.end).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw"})));
+  button.textContent=ended?"Zakończona":c.approved?"Wstrzymaj":"Zatwierdź";button.disabled=ended;
+  button.onclick=async()=>{try{await api("approval",{id:c._id,approved:!c.approved});await refresh();await show()}catch{error()}};
+  row.append(button);list.append(row)
+ }
+ el("#summary").textContent="Symulowana wartość aktywnych pakietów: "+money(amount)+" · Odtworzenia łącznie: "+plays;
+}
+async function show(next=false){
+ const version=++stamp,{items}=await api("api/public/tv-ads");
+ if(version!==stamp)return;
+ const i=items.findIndex(p=>p.id===current);
+ if(i>=0&&!next)return;
+ const p=items[(i+1)%items.length],house=p.id==="house";
+ el("#card").hidden=true;el("#details").hidden=house;
+ el("#details").onclick=async()=>{
+  try{
+   const item=await api("product/"+p.id);
+   if(current!==p.id)return;
+   el("#card").textContent=item.name+" · "+item.sku+" · "+money(Math.round(item.price*100))+
+     (Number.isInteger(item.stock)?" · Stan: "+item.stock:"")+" · Podgląd testowy";
+   el("#card").hidden=false;
+  }catch{error()}
+ };
+ current=p.id;video.onplaying=null;video.pause();video.hidden=house;
+ el("#house").hidden=!house;el("#next").hidden=items.length<2;
+ el("#spot").textContent=p.title;el("#item").textContent=house?"Autopromocja":p.advertiser+" · "+p.product;
+ if(house){video.removeAttribute("src");video.load();return}
+ const play=crypto.randomUUID();
+ video.onplaying=()=>{api("view",{id:p.id,play}).then(refresh).catch(error)};
+ video.src="./api/public/tv-ads/"+p.id;
+ video.play().catch(()=>{});
+}
+el("#partner").onchange=selectProducts;
+el("#next").onclick=video.onended=()=>show(true).catch(error);
+el("form").onsubmit=async e=>{
+ e.preventDefault();const file=el("#clip").files[0];
+ if(!file||file.size>8388608)return error();
+ el("form button").disabled=true;
+ try{
+  const clip=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(",")[1]);reader.onerror=no;reader.readAsDataURL(file)});
+  await api("campaign",{title:el("#title").value,partner:el("#partner").value,product:el("#product").value,amount:Math.round(Number(el("#price").value)*100),clip});
+  el("form").reset();await refresh()
+ }catch{error()}finally{el("form button").disabled=false}
+};
+Promise.all([refresh(),show()]).catch(error);
+setInterval(()=>show().catch(error),15000);
+</script></html>

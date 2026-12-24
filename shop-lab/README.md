@@ -47,3 +47,10 @@ W panelu sprzedawcy zaimportuj hurtownię. Proces sprawdza zmiany pliku co minut
 Po npm run partner dodaj profil Producent. Podaj cenę bazową brutto za sztukę, minimum i maksymalnie 12 kolejnych progów w formacie 50=18,50; 100=16,00. Cena maleje wraz z ilością. Osiągnięty próg obowiązuje całą partię. Zapis tego samego SKU zastępuje wcześniejsze warunki.
 
 Sprzedawca importuje katalog producenta. Podgląd progów i wyróżnienie to kopia z chwili importu. Ponów import po zmianach. Każda wycena weryfikuje aktualną ofertę źródłową i pozwolenie na własną markę. Opcjonalna prowizja liczona jest od brutto całej partii i zaokrąglana raz do grosza. Wycena nie składa zamówienia, nie rezerwuje stanu i nie pobiera opłat. Wyróżnienie obowiązuje tylko w widoku demonstracyjnym.
+
+## QUALITET TV i reklamy
+W shop-lab po npm ci użyj tej samej lokalnej bazy shop_lab, co w PARTNER. Dodaj profil producenta lub sprzedawcy i produkt, następnie uruchom npm run tv. Otwórz adres z terminala tylko na zaufanym komputerze. Prywatny link daje uprawnienia operatora do końca procesu. Brak logowania i publicznego wdrożenia.
+
+Dodaj własny plik MP4 do 8 MiB z ceną testową. Pakiet trwa jeden miesiąc od utworzenia według UTC. Zatwierdzenie włącza spot w lokalnym podglądzie, a wstrzymanie zatrzymuje jego udostępnianie. Brak aktywnych spotów uruchamia planszę QUALITET. Przycisk produktu odczytuje szkic z PARTNER. Odtworzenia mierzy zdarzenie playing, z jednym identyfikatorem na odtworzenie i bez rozliczeń reklamowych. Wartość aktywnych pakietów nie oznacza otrzymanych płatności.
+
+Test npm test przyjmuje opcjonalnie TV_TEST_CLIP ze ścieżką do MP4. Sprawdza lokalne HTTP i MongoDB. Odtwarzacz oraz API korzystają z lokalnego prefiksu sesji. Włączenie w publicznym Shop wymaga osobnego podłączenia. Nie wystawiaj lokalnego panelu w internecie.
