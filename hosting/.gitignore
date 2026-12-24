@@ -1,0 +1,5 @@
+node_modules/
+.cloudflare/
+.market-assets/
+.env*
+.dev.vars*

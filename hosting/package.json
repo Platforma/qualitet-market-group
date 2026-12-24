@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "vite": "8.4.5"
+  },
+  "scripts": {
+    "build": "node prepare.mjs && cf build",
+    "test": "npm run build && node --test check.mjs"
+  }
+}
