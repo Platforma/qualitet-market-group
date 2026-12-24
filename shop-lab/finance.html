@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finanse | QUALITET OWNER</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1220px;padding:4vw;background:#091424;color:#edf5ff;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
+header,.filters{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{font-weight:750;letter-spacing:1px}img{border-radius:14px}small,button{background:#9befdc;color:#09273a;border-radius:12px;padding:8px 14px;font-weight:700}small{margin-left:auto}
+h1{font-size:clamp(28px,5vw,46px);margin-bottom:0}p,label,th{color:#bbcee2}button,input,select{font:inherit;border:1px solid #47637c;border-radius:10px;padding:10px}input,select{background:#12243a;color:white;display:block;max-width:100%}button{cursor:pointer;align-self:end}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+article,.table{background:#112339;border:1px solid #2b4662;border-radius:17px;padding:18px;overflow:auto}article:first-child{background:#144642}strong{font-size:24px;display:block;margin-top:8px}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #29425a;padding:12px}th:first-child,td:first-child{text-align:left}#info{color:#9befdc}h2{font-size:20px;margin-top:30px}
+</style>
+<header><img width="48" height="48" alt="QUALITET" src="data:image/png;base64,LOGO_BASE64">QUALITET OWNER <small>SANDBOX</small></header>
+<h1>Finanse i sprzedaż</h1>
+<p>Potwierdzone płatności testowe · PLN · czas polski</p>
+<div class="filters"><label>Od<input type="date" id="start"></label><label>Do<input type="date" id="end"></label>
+<label>Sprzedawca<select id="seller"></select></label>
+<label>Widok<select id="view"><option value="day">Dzienny</option><option value="month">Miesięczny</option><option value="seller">Sprzedawcy</option><option value="history">Historia płatności</option></select></label>
+<button id="reload">Odśwież</button></div>
+<p role="status" id="info"></p><div id="cards"></div>
+<h2 id="heading"></h2><div class="table"><table><thead></thead><tbody></tbody></table></div>
+<p>Prowizja jest symulacją. Kreska oznacza brak ustalonej prowizji dla co najmniej jednej pozycji. Kwota po prowizji nie uwzględnia zwrotów ani opłat Stripe. Panel nie zleca wypłat.</p>
+<script>
+const el=s=>document.querySelector(s), money=n=>n===null?"—":(n/100).toLocaleString("pl-PL",{style:"currency",currency:"PLN"});
+let rows=[];
+function add(parent,tag,value){
+ const node=document.createElement(tag);node.textContent=value;parent.append(node);return node
+}
+function sums(list){
+ const sum=k=>list.reduce((v,r)=>v+r[k],0);
+ const gross=sum("gross"), tax=sum("tax"), fee=list.some(r=>r.fee===null)?null:sum("fee");
+ return [gross,gross-tax,tax,fee,fee===null?null:gross-fee].map(money)
+}
+function render(){
+ for(const id of ["#cards","thead","tbody","#heading"])el(id).replaceChildren();
+ const a=el("#start").value,b=el("#end").value,s=el("#seller").value,v=el("#view").value;
+ if(a&&b&&b<a){el("#info").textContent="Popraw zakres dat.";return}
+ const list=rows.filter(r=>(!s||s===r.seller)&&(!a||r.date.slice(0,10)>=a)&&(!b||r.date.slice(0,10)<=b));
+ el("#info").textContent=list.length?"Liczba płatności: "+list.length:"Brak potwierdzonych płatności w tym zakresie.";
+ const labels=["Obrót brutto","Sprzedaż netto","VAT","Prowizja QUALITET","Po prowizji"];
+ if(list.length)sums(list).forEach((value,i)=>add(add(el("#cards"),"article",labels[i]),"strong",value));
+ el("#heading").textContent=el("#view").selectedOptions[0].textContent;
+ const groups=new Map();
+ for(const r of list){
+   const key=v==="history"?r:v==="seller"?r.seller:r.date.slice(0,v==="month"?7:10);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(r)
+ }
+ const head=add(el("thead"),"tr","");
+ for(const label of [...(v==="history"?["Data","Zamówienie","Sprzedawca"]:[v==="seller"?"Sprzedawca":"Okres","Płatności"]),...labels])add(head,"th",label);
+ for(const [key,items] of groups){
+   const line=add(el("tbody"),"tr","");
+   for(const value of [...(v==="history"?[key.date,key.number,key.seller]:[key,items.length]),...sums(items)])add(line,"td",value)
+ }
+}
+async function refresh(){
+ el("#reload").disabled=true;
+ try{
+  const response=await fetch("./data",{cache:"no-store"});
+  if(!response.ok)throw Error();
+  rows=await response.json();
+  const select=el("#seller"), saved=select.value;
+  select.replaceChildren(new Option("Wszyscy",""));
+  for(const id of new Set(rows.map(r=>r.seller)))select.add(new Option(id,id));
+  if(saved&&rows.some(r=>r.seller===saved))select.value=saved;
+  render()
+ }catch{rows=[];render();el("#info").textContent="Raport niedostępny. Sprawdź bazę i spójność płatności."}
+ finally{el("#reload").disabled=false}
+}
+el("#reload").onclick=refresh;
+document.querySelectorAll("input,select").forEach(node=>node.onchange=render);
+refresh()
+</script></html>

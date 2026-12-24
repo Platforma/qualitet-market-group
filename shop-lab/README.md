@@ -27,3 +27,8 @@ Checkout Sandbox używa allowed_payment_method_types, automatic_tax i cen brutto
 Uruchom node webhook.mjs w shop-lab z MONGODB_URI w formie mongodb://127.0.0.1:27017/shop_lab, STRIPE_TEST_KEY i STRIPE_TEST_WEBHOOK_SECRET ze środowiska. Nie zapisuj sekretów w repozytorium. Serwer przyjmuje POST /api/stripe/webhook na 127.0.0.1:8789. To lokalny proces Node, poza pakietem Workera. Do próby z Stripe CLI użyj przekazywania zdarzeń checkout.session.completed i checkout.session.async_payment_succeeded wyłącznie z Sandbox i sekretu tego listenera. Utwórz sesję przez begin dla zamówienia z tej samej bazy. Poprzednia ręczna sesja nie jest automatycznie przypisana.
 
 Test npm test wykorzystuje podpisy SDK, lokalne HTTP, MongoDB i symulację odpowiedzi Checkout. Zestawienie sales zwraca sprzedaż brutto, VAT i netto w groszach dla sprzedawcy, bez obsługi zwrotów i prowizji. Brak podłączenia widoku OWNER. Nie publikuj tego odbiornika.
+
+## OWNER Finance – podgląd lokalny
+W shop-lab po npm ci ustaw MONGODB_URI w formie mongodb://127.0.0.1:27017/shop_lab i uruchom npm run finance. Otwórz prywatny adres z terminala na tym samym komputerze. Nie udostępniaj adresu. Panel czyta test_orders, nie synchronizuje historii Stripe i nie ma logowania OWNER. Używaj tylko na zaufanym komputerze lokalnym. Zatrzymanie procesu unieważnia adres.
+
+Raport pokazuje płatności według daty lokalnego potwierdzenia w strefie Europe/Warsaw. Kwota netto to brutto pomniejszone o zapisany VAT. Prowizja z payment.preview jest symulacją. Duplikat identyfikatora płatności blokuje raport. Test npm test obejmuje tymczasową bazę, lokalny HTTP i jsdom.
