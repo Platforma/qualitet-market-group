@@ -13,3 +13,9 @@ Przed wdrożeniem sprawdź komunikację workerd z osobnym klastrem testowym przy
 Test npm test ustawia własną bazę shop_lab i flagi w procesie testowym. W domyślnej kompilacji endpoint /api/public/test-orders zwraca 404. Przycisk wymaga NEXT_PUBLIC_SHOP_TEST_ORDERS=true podczas budowy. Serwer wymaga SHOP_TEST_ORDERS=true, MONGODB_DATABASE=shop_lab, MONGODB_URI lokalnego MongoDB na 127.0.0.1 oraz PUBLIC_STORE_ID aktywnego sklepu z ownerUserId. Dopuszczone są tylko lokalne żądania HTTP z tego samego źródła.
 
 Numer QM-TEST oznacza próbę bez wysyłki i płatności. Klucz ponowienia jest przechowywany w pamięci widoku do potwierdzenia, zmiany koszyka lub odświeżenia strony. Serwer sprawdza ceny i przypisuje sprzedawcę na podstawie sklepu. Funkcje zmiany statusu i przygotowania kwoty są wewnętrzne, bez publicznych tras. Status realizacji w tej symulacji jest niezależny od płatności. Przed wykorzystaniem w sprzedaży potrzebne będą m.in. uwierzytelniony panel, weryfikacja płatności i obsługa dostępności towaru.
+
+## Stripe w laboratorium
+
+npm test korzysta z lokalnej symulacji Checkout oraz podpisów testowych Stripe SDK. Nie łączy się z usługą Stripe. Moduł stripe-sandbox.mjs pracuje po stronie serwera i nie udostępnia publicznego webhooka ani przycisku płatności. begin wymaga tożsamości sprzedawcy ustalonej po stronie serwera. Po przypisaniu sesji zamówienia oczekują na potwierdzenie z ponownym odczytem sesji. Wygasłe sesje i zwroty wymagają osobnej obsługi. Nie wdrażaj modułu jako usługi produkcyjnej.
+
+VAT 23% to symulacja dla ceny brutto całego zamówienia, bez Stripe Tax. Prowizja jest domyślnie nieustalona. Wartość 500 punktów bazowych występuje tylko w teście. Brak transferów środków.

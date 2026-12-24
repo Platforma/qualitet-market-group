@@ -1,3 +1,4 @@
+import {sandboxClient,preview,begin,confirm,signedEvent} from "./stripe-sandbox.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,rmSync} from "node:fs";
@@ -91,6 +92,51 @@ test("Shop with temporary loopback MongoDB", async t => {
     assert.equal(await sandboxAmount(db,"seller1",second),null);
   });
   process.env.NEXT_PUBLIC_SHOP_TEST_ORDERS="true";
+  await t.test("Sandbox only, gross VAT and optional commission",()=>{
+    assert.throws(()=>sandboxClient("sk_"+"live_example"));
+    assert.deepEqual(preview(2468),{gross:2468,net:2007,vat:461,vatPercent:23,commissionBps:null,commission:null});
+    assert.equal(preview(2468,500).commission,123);
+    assert.throws(()=>preview(2468,-1));
+  });
+  await t.test("Checkout mock, signed events and atomic confirmation",async()=>{
+    const stripe=sandboxClient("sk_"+"test_offline");
+    const {number}=(await submit([item])).data;
+    const session={id:"cs_test_local",mode:"payment",livemode:false,amount_total:2468,currency:"pln",
+      status:"open",payment_status:"unpaid",metadata:{orderNumber:number},client_reference_id:number,
+      url:"https://example.invalid/test"};
+    let creates=0;
+    stripe.checkout.sessions.create=async (p,o)=>{
+      creates++;
+      assert.equal(p.line_items[0].price_data.unit_amount,2468);
+      assert.equal(p.client_reference_id,number);
+      assert.equal(o.idempotencyKey,"shop-lab-"+number);
+      return session;
+    };
+    stripe.checkout.sessions.retrieve=async id=>{assert.equal(id,session.id);return session};
+    await assert.rejects(begin(db,stripe,"other",number));
+    for(let i=0;i<2;i++)assert.equal(await begin(db,stripe,"seller1",number),session.url);
+    assert.equal(creates,1);
+    assert.equal(await advanceTestOrder(db,"seller1",number,"confirmed"),false);
+    assert.equal(await confirm(db,stripe,session.id),"unpaid");
+    Object.assign(session,{status:"complete",payment_status:"paid",payment_intent:"pi_local"});
+    for(const [field,bad] of [["amount_total",1],["livemode",true],["currency","eur"],["client_reference_id","other"]]){
+      const old=session[field];session[field]=bad;
+      await assert.rejects(confirm(db,stripe,session.id));
+      session[field]=old;
+    }
+    const secret="whsec_"+crypto.randomUUID();
+    const payload=JSON.stringify({type:"checkout.session.completed",livemode:false,data:{object:{id:session.id}}});
+    const sig=stripe.webhooks.generateTestHeaderString({payload,secret});
+    await assert.rejects(signedEvent(db,stripe,Buffer.from(payload+" "),sig,secret));
+    assert.equal((await orders.findOne({number})).payment.status,"unpaid");
+    const events=await Promise.all([1,2,3].map(()=>signedEvent(db,stripe,Buffer.from(payload),sig,secret)));
+    assert.deepEqual(events.sort(),["confirmed","duplicate","duplicate"]);
+    const stored=await orders.findOne({number});
+    assert.equal(stored.payment.status,"paid");
+    assert.equal(stored.status,"confirmed");
+    assert.equal(stored.payment.intent,"pi_local");
+    assert.equal(await advanceTestOrder(db,"seller1",number,"fulfilled"),true);
+  });
   await t.test("product link, cart totals and removal",async()=>{
     const dom=new JSDOM("<div id='root'></div>",{url:"https://shop-qualitetmarket.org/?produkt="+id});
     const {window}=dom;

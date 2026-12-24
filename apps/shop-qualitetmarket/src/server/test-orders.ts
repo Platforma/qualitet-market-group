@@ -6,7 +6,7 @@ type Order = {
   _id: string; number: string; storeId: string; sellerId: string;
   items: (Line & { name: string })[]; totalGrosze: number;
   status: State; createdAt: Date; updatedAt: Date; fingerprint: string;
-  payment: { mode: "test"; currency: "pln"; status: "unpaid" };
+  payment: { mode: "test"; currency: "pln"; status: "unpaid" | "paid"; sessionId?: string };
 };
 
 function collection(db: Db) {
@@ -83,7 +83,8 @@ export async function advanceTestOrder(db: Db, sellerId: string, number: string,
     pending:[], confirmed:["pending"], fulfilled:["confirmed"], cancelled:["pending","confirmed"]
   };
   const result = await collection(db).updateOne(
-    {sellerId, number, status:{$in:previous[next]}},
+    {sellerId, number, status:{$in:previous[next]},
+     ...(next === "fulfilled" ? {} : {"payment.sessionId":{$exists:false}})},
     {$set:{status:next, updatedAt:new Date()}}
   );
   return result.modifiedCount === 1;
