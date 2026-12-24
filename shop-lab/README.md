@@ -54,3 +54,8 @@ W shop-lab po npm ci użyj tej samej lokalnej bazy shop_lab, co w PARTNER. Dodaj
 Dodaj własny plik MP4 do 8 MiB z ceną testową. Pakiet trwa jeden miesiąc od utworzenia według UTC. Zatwierdzenie włącza spot w lokalnym podglądzie, a wstrzymanie zatrzymuje jego udostępnianie. Brak aktywnych spotów uruchamia planszę QUALITET. Przycisk produktu odczytuje szkic z PARTNER. Odtworzenia mierzy zdarzenie playing, z jednym identyfikatorem na odtworzenie i bez rozliczeń reklamowych. Wartość aktywnych pakietów nie oznacza otrzymanych płatności.
 
 Test npm test przyjmuje opcjonalnie TV_TEST_CLIP ze ścieżką do MP4. Sprawdza lokalne HTTP i MongoDB. Odtwarzacz oraz API korzystają z lokalnego prefiksu sesji. Włączenie w publicznym Shop wymaga osobnego podłączenia. Nie wystawiaj lokalnego panelu w internecie.
+
+## REVENUE 360
+Uruchom npm run finance z lokalną bazą shop_lab. W dolnej części panelu podaj testowe stawki miesięczne abonamentów sprzedawców i producentów oraz wyróżnień. Model obejmuje profile demonstracyjne poza zawieszonymi. Rabat obejmuje wyłącznie abonament sprzedawcy. Promocje są współdzielone z PARTNER. Wyróżnienie producenta jest liczone raz, bez kopii u sprzedawców.
+
+Model łączy prognozę pełnych stawek bieżących z prowizjami od początku miesiąca według czasu polskiego oraz wartością aktywnych pakietów TV. Nie jest to raport księgowy. Filtry sprzedaży nie zmieniają symulacji całej platformy. Brak stawki dla aktywnej kategorii lub prowizji dla płatności blokuje wyświetlenie łącznej sumy. Stawki z formularza nie są utrwalane i nie uruchamiają obciążeń.

@@ -1,3 +1,4 @@
+import {plan} from "./plans.mjs";
 import {MongoClient} from "mongodb";
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
@@ -22,6 +23,34 @@ export async function finance(db){
   }
   return rows;
 }
+export async function revenue(db,now=new Date()){
+  if(db.databaseName!=="shop_lab")throw Error("Test DB only");
+  const counts={free:0,reduced:0,regular:0,factories:0,featured:0,spots:0,ads:0,fees:0,unknown:0};
+  const factories=[];
+  for await(const shop of db.collection("partner_demo_stores").find({createdAt:{$lte:now},status:{$ne:"suspended"}})){
+    if(shop.role==="Producent"){counts.factories++;factories.push(String(shop._id))}
+    if(shop.role==="Sprzedawca"){
+      if(!Number.isSafeInteger(shop.rank)||shop.rank<1)throw Error("Invalid seller rank");
+      const {discount}=plan(shop.rank,shop.createdAt,now);
+      counts[discount===100?"free":discount===60?"reduced":"regular"]++;
+    }
+  }
+  counts.featured=await db.collection("partner_demo_products").countDocuments({
+    storeId:{$in:factories},source:null,"factory.promoted":true,status:{$ne:"archived"}
+  });
+  for await(const spot of db.collection("tv_demo").find({approved:true,start:{$lte:now},end:{$gt:now}},
+    {projection:{amount:1}})){
+    if(!Number.isSafeInteger(spot.amount)||spot.amount<0)throw Error("Invalid campaign");
+    counts.spots++;counts.ads+=spot.amount;
+  }
+  const month=clock.format(now).slice(0,7);
+  for(const row of await finance(db)){
+    if(!row.date.startsWith(month)||row.date>clock.format(now))continue;
+    if(row.fee===null)counts.unknown++;
+    else counts.fees+=row.fee;
+  }
+  return {...counts,month};
+}
 export function panel(db){
   const key="/"+randomBytes(24).toString("hex");
   const logo=readFileSync(new URL("../apps/shop-qualitetmarket/public/branding/icon-512.png",import.meta.url)).toString("base64");
@@ -33,9 +62,9 @@ export function panel(db){
     res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'");
     if(req.headers.host!=="127.0.0.1:"+server.address().port||req.method!=="GET")return res.writeHead(403).end();
     if(req.url===key+"/")return res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"}).end(html);
-    if(req.url!==key+"/data")return res.writeHead(404).end();
+    if(req.url!==key+"/data"&&req.url!==key+"/revenue")return res.writeHead(404).end();
     try{
-      const data=await finance(db);
+      const data=req.url===key+"/revenue"?await revenue(db):await finance(db);
       res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(data));
     }catch{res.writeHead(503).end()}
   });

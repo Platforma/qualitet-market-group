@@ -5,7 +5,7 @@
 *{box-sizing:border-box}body{margin:auto;max-width:1220px;padding:4vw;background:#091424;color:#edf5ff;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}
 header,.filters{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{font-weight:750;letter-spacing:1px}img{border-radius:14px}small,button{background:#9befdc;color:#09273a;border-radius:12px;padding:8px 14px;font-weight:700}small{margin-left:auto}
 h1{font-size:clamp(28px,5vw,46px);margin-bottom:0}p,label,th{color:#bbcee2}button,input,select{font:inherit;border:1px solid #47637c;border-radius:10px;padding:10px}input,select{background:#12243a;color:white;display:block;max-width:100%}button{cursor:pointer;align-self:end}
-#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
+#cards,#projection{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:26px 0}
 article,.table{background:#112339;border:1px solid #2b4662;border-radius:17px;padding:18px;overflow:auto}article:first-child{background:#144642}strong{font-size:24px;display:block;margin-top:8px}
 table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #29425a;padding:12px}th:first-child,td:first-child{text-align:left}#info{color:#9befdc}h2{font-size:20px;margin-top:30px}
 </style>
@@ -19,6 +19,17 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <p role="status" id="info"></p><div id="cards"></div>
 <h2 id="heading"></h2><div class="table"><table><thead></thead><tbody></tbody></table></div>
 <p>Prowizja jest symulacją. Kreska oznacza brak ustalonej prowizji dla co najmniej jednej pozycji. Kwota po prowizji nie uwzględnia zwrotów ani opłat Stripe. Panel nie zleca wypłat.</p>
+<section style="border-top:1px solid #47637c;margin-top:32px">
+<h2>REVENUE 360 · symulacja miesięczna</h2>
+<p>Cała platforma, niezależnie od filtrów sprzedaży. Wpisz stawki w zł za miesiąc. Puste pole oznacza brak ustalonej ceny. Wpisz 0, jeśli usługa ma być bezpłatna.</p>
+<div class="filters">
+<label>Abonament sprzedawcy<input type="number" id="sub" min="0" max="1000000" step="0.01"></label>
+<label>Abonament producenta<input type="number" id="factory" min="0" max="1000000" step="0.01"></label>
+<label>Wyróżnienie oferty<input type="number" id="promo" min="0" max="1000000" step="0.01"></label>
+</div>
+<p id="mix"></p><div id="projection"></div><p id="missing" role="status"></p>
+<p>Model obejmuje wszystkie profile demonstracyjne, pełne kwoty aktywnych pakietów TV, wyróżnione oferty producentów i prowizje od początku bieżącego miesiąca. Nie stanowi potwierdzenia wpływów. Stawki z formularza nie są zapisywane.</p>
+</section>
 <script>
 const el=s=>document.querySelector(s), money=n=>n===null?"—":(n/100).toLocaleString("pl-PL",{style:"currency",currency:"PLN"});
 let rows=[];
@@ -52,6 +63,26 @@ function render(){
    for(const value of [...(v==="history"?[key.date,key.number,key.seller]:[key,items.length]),...sums(items)])add(line,"td",value)
  }
 }
+let model;
+function estimate(){
+ const box=el("#projection");box.replaceChildren();
+ el("#mix").textContent="";
+ if(!model){el("#missing").textContent="Brak danych do symulacji.";return}
+ const m=model;
+ const price=(id,n)=>{
+   if(!n)return 0;
+   const node=el(id);
+   return node.value!==""&&node.validity.valid?Math.round(Number(node.value)*100):null;
+ };
+ const rate=price("#sub",m.regular+m.reduced),maker=price("#factory",m.factories),promo=price("#promo",m.featured);
+ const subscriptions=rate===null||maker===null?null:rate*m.regular+Math.round(rate*0.4)*m.reduced+maker*m.factories;
+ const values=[subscriptions,m.unknown?null:m.fees,m.ads,promo===null?null:promo*m.featured];
+ const missing=values.includes(null);
+ values.push(missing?null:values.reduce((a,b)=>a+b,0));
+ el("#mix").textContent=m.month+" · Bez abonamentu: "+m.free+" · Rabat 60%: "+m.reduced+" · Standard: "+m.regular+" · Producenci: "+m.factories+" · Aktywne pakiety TV: "+m.spots+" · Wyróżnienia: "+m.featured;
+ ["Abonamenty","Prowizje","Reklamy TV","Wyróżnienia","Razem w symulacji"].forEach((label,i)=>add(add(box,"article",label),"strong",money(values[i])));
+ el("#missing").textContent=missing?"Brak pełnej sumy. Sprawdź stawki. Płatności bez ustalonej prowizji: "+m.unknown+".":"Wszystkie stawki uwzględnione.";
+}
 async function refresh(){
  el("#reload").disabled=true;
  try{
@@ -64,9 +95,15 @@ async function refresh(){
   if(saved&&rows.some(r=>r.seller===saved))select.value=saved;
   render()
  }catch{rows=[];render();el("#info").textContent="Raport niedostępny. Sprawdź bazę i spójność płatności."}
- finally{el("#reload").disabled=false}
+ try{
+   const r=await fetch("./revenue",{cache:"no-store"});
+   if(!r.ok)throw Error();
+   model=await r.json();
+ }catch{model=null}
+ estimate();el("#reload").disabled=false;
 }
 el("#reload").onclick=refresh;
-document.querySelectorAll("input,select").forEach(node=>node.onchange=render);
+document.querySelectorAll("section input").forEach(node=>node.oninput=estimate);
+document.querySelectorAll("input[type=date],select").forEach(node=>node.onchange=render);
 refresh()
 </script></html>

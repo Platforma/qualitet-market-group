@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {MongoMemoryServer} from "mongodb-memory-server-core";
 import {MongoClient} from "mongodb";
 import {JSDOM} from "jsdom";
-import {panel,finance} from "./finance.mjs";
+import {panel,finance,revenue} from "./finance.mjs";
 
 test("OWNER finance HTTP and views",async t=>{
   assert.ok(process.env.MONGOMS_SYSTEM_BINARY);
@@ -27,8 +27,22 @@ test("OWNER finance HTTP and views",async t=>{
   const data=await (await fetch(url+"data")).json();
   assert.equal(data.length,3);
   assert.equal(data[1].date.slice(0,10),"2026-12-01");
+  const now=new Date("2026-11-30T22:59:30Z");
+  const createdAt=new Date("2026-11-05T00:00Z");
+  const profiles=await db.collection("partner_demo_stores").insertMany([
+   ...[1,10,11,20,21].map(rank=>({rank,role:"Sprzedawca",createdAt})),{role:"Producent",createdAt}
+  ]);
+  await db.collection("partner_demo_products").insertMany([5,1].map(i=>({
+   storeId:String(profiles.insertedIds[i]),source:i===5?null:"supplier",factory:{promoted:true}
+  })));
+  const campaign={amount:5000,approved:true,start:createdAt,end:new Date("2026-12-05T00:00Z")};
+  await db.collection("tv_demo").insertMany([campaign,{...campaign,approved:false},{...campaign,end:now}]);
+  const model=await revenue(db,now);
+  assert.deepEqual(model,{month:"2026-11",free:2,reduced:2,regular:1,factories:1,featured:1,spots:1,ads:5000,fees:123,unknown:0});
+  assert.equal((await revenue(db,new Date("2026-12-01T10:00Z"))).unknown,1);
+  assert.equal((await fetch(url+"revenue")).status,200);
   const dom=new JSDOM(await (await fetch(url)).text(),{url,runScripts:"dangerously",beforeParse(w){
-    w.fetch=async()=>Response.json(data)
+    w.fetch=async path=>Response.json(path==="./revenue"?model:data)
   }});
   await new Promise(resolve=>setImmediate(resolve));
   const el=s=>dom.window.document.querySelector(s);
@@ -42,7 +56,18 @@ test("OWNER finance HTTP and views",async t=>{
   set("#seller","A");assert.match(el("#cards").textContent,/23,45/);
   set("#start","2026-12-01");assert.equal(el("tbody").rows.length,0);
   set("#end","2026-11-30");assert.match(el("#info").textContent,/Popraw/);
+  await t.test("owner revenue includes discounts, one placement and no sales turnover",()=>{
+    const total=()=>el("#projection article:last-child strong").textContent;
+    assert.equal(total(),"—");
+    for(const [id,value] of [["#sub",100],["#factory",50],["#promo",10]]){
+      el(id).value=value;el(id).oninput()
+    }
+    assert.match(total(),/291,23/);
+    el("#promo").value=-1;el("#promo").oninput();assert.equal(total(),"—");
+    el("#promo").value=0;el("#promo").oninput();assert.match(total(),/281,23/);
+  });
   dom.window.close();
   await orders.insertOne(make("A","22:59",123));
   assert.equal((await fetch(url+"data")).status,503);
+  assert.equal((await fetch(url+"revenue")).status,503);
 });
