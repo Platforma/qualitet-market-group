@@ -19,3 +19,5 @@ Numer QM-TEST oznacza próbę bez wysyłki i płatności. Klucz ponowienia jest 
 npm test korzysta z lokalnej symulacji Checkout oraz podpisów testowych Stripe SDK. Nie łączy się z usługą Stripe. Moduł stripe-sandbox.mjs pracuje po stronie serwera i nie udostępnia publicznego webhooka ani przycisku płatności. begin wymaga tożsamości sprzedawcy ustalonej po stronie serwera. Po przypisaniu sesji zamówienia oczekują na potwierdzenie z ponownym odczytem sesji. Wygasłe sesje i zwroty wymagają osobnej obsługi. Nie wdrażaj modułu jako usługi produkcyjnej.
 
 VAT 23% to symulacja dla ceny brutto całego zamówienia, bez Stripe Tax. Prowizja jest domyślnie nieustalona. Wartość 500 punktów bazowych występuje tylko w teście. Brak transferów środków.
+
+Checkout Sandbox używa allowed_payment_method_types, automatic_tax i cen brutto. Symulacja 23% w preview jest niezależna od wyliczeń Stripe Tax. Dla próbnego adresu PL 24.12.2026 Stripe zwrócił not_collecting. Nie używaj preview do księgowania.

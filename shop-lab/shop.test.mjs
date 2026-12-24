@@ -108,6 +108,10 @@ test("Shop with temporary loopback MongoDB", async t => {
     stripe.checkout.sessions.create=async (p,o)=>{
       creates++;
       assert.equal(p.line_items[0].price_data.unit_amount,2468);
+      assert.deepEqual(p.allowed_payment_method_types,["card"]);
+      assert.equal("payment_method_types" in p,false);
+      assert.equal(p.automatic_tax.enabled,true);
+      assert.equal(p.line_items[0].price_data.tax_behavior,"inclusive");
       assert.equal(p.client_reference_id,number);
       assert.equal(o.idempotencyKey,"shop-lab-"+number);
       return session;

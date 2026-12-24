@@ -45,9 +45,9 @@ export async function begin(db, stripe, sellerId, number, commissionBps = null) 
   const existing = order.payment.sessionId;
   const session = existing ? await stripe.checkout.sessions.retrieve(existing) :
     await stripe.checkout.sessions.create({
-      mode:"payment",payment_method_types:["card"],client_reference_id:number,
+      mode:"payment",allowed_payment_method_types:["card"],automatic_tax:{enabled:true},client_reference_id:number,
       metadata:{orderNumber:number},payment_intent_data:{metadata:{orderNumber:number}},
-      line_items:[{quantity:1,price_data:{currency:"pln",unit_amount:order.totalGrosze,
+      line_items:[{quantity:1,price_data:{tax_behavior:"inclusive",currency:"pln",unit_amount:order.totalGrosze,
         product_data:{name:"QUALITET Shop – test " + number}}}],
       success_url:"http://localhost:3000/?checkout=return",
       cancel_url:"http://localhost:3000/?checkout=cancel"
