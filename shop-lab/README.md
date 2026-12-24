@@ -21,3 +21,9 @@ npm test korzysta z lokalnej symulacji Checkout oraz podpisów testowych Stripe 
 VAT 23% to symulacja dla ceny brutto całego zamówienia, bez Stripe Tax. Prowizja jest domyślnie nieustalona. Wartość 500 punktów bazowych występuje tylko w teście. Brak transferów środków.
 
 Checkout Sandbox używa allowed_payment_method_types, automatic_tax i cen brutto. Symulacja 23% w preview jest niezależna od wyliczeń Stripe Tax. Dla próbnego adresu PL 24.12.2026 Stripe zwrócił not_collecting. Nie używaj preview do księgowania.
+
+## Lokalny odbiornik Sandbox
+
+Uruchom node webhook.mjs w shop-lab z MONGODB_URI w formie mongodb://127.0.0.1:27017/shop_lab, STRIPE_TEST_KEY i STRIPE_TEST_WEBHOOK_SECRET ze środowiska. Nie zapisuj sekretów w repozytorium. Serwer przyjmuje POST /api/stripe/webhook na 127.0.0.1:8789. To lokalny proces Node, poza pakietem Workera. Do próby z Stripe CLI użyj przekazywania zdarzeń checkout.session.completed i checkout.session.async_payment_succeeded wyłącznie z Sandbox i sekretu tego listenera. Utwórz sesję przez begin dla zamówienia z tej samej bazy. Poprzednia ręczna sesja nie jest automatycznie przypisana.
+
+Test npm test wykorzystuje podpisy SDK, lokalne HTTP, MongoDB i symulację odpowiedzi Checkout. Zestawienie sales zwraca sprzedaż brutto, VAT i netto w groszach dla sprzedawcy, bez obsługi zwrotów i prowizji. Brak podłączenia widoku OWNER. Nie publikuj tego odbiornika.

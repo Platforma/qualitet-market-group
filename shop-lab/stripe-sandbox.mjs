@@ -77,11 +77,14 @@ export async function confirm(db, stripe, sessionId) {
   if (session.status !== "complete" || session.payment_status !== "paid") return "unpaid";
   if (typeof session.payment_intent !== "string" || !session.payment_intent.startsWith("pi_"))
     throw Error("Payment reference missing");
+  const tax = session.total_details?.amount_tax;
+  if (session.automatic_tax?.status !== "complete" || !Number.isSafeInteger(tax) ||
+      tax < 0 || tax > order.totalGrosze) throw Error("Incomplete tax details");
   const now = new Date();
   const result = await orders.updateOne({...selector,_id:order._id,status:"pending",
     totalGrosze:session.amount_total,"payment.status":"unpaid"},
     {$set:{status:"confirmed","payment.status":"paid","payment.intent":session.payment_intent,
-      "payment.confirmedAt":now,updatedAt:now}});
+      "payment.taxGrosze":tax,"payment.confirmedAt":now,updatedAt:now}});
   if (result.modifiedCount) return "confirmed";
   if (await orders.findOne({...selector,_id:order._id,"payment.status":"paid",
     "payment.intent":session.payment_intent})) return "duplicate";

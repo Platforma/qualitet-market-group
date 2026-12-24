@@ -1,3 +1,4 @@
+import {receiver,sales} from "./webhook.mjs";
 import {sandboxClient,preview,begin,confirm,signedEvent} from "./stripe-sandbox.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -102,7 +103,7 @@ test("Shop with temporary loopback MongoDB", async t => {
     const stripe=sandboxClient("sk_"+"test_offline");
     const {number}=(await submit([item])).data;
     const session={id:"cs_test_local",mode:"payment",livemode:false,amount_total:2468,currency:"pln",
-      status:"open",payment_status:"unpaid",metadata:{orderNumber:number},client_reference_id:number,
+      automatic_tax:{status:"complete"},total_details:{amount_tax:461},status:"open",payment_status:"unpaid",metadata:{orderNumber:number},client_reference_id:number,
       url:"https://example.invalid/test"};
     let creates=0;
     stripe.checkout.sessions.create=async (p,o)=>{
@@ -133,8 +134,25 @@ test("Shop with temporary loopback MongoDB", async t => {
     const sig=stripe.webhooks.generateTestHeaderString({payload,secret});
     await assert.rejects(signedEvent(db,stripe,Buffer.from(payload+" "),sig,secret));
     assert.equal((await orders.findOne({number})).payment.status,"unpaid");
-    const events=await Promise.all([1,2,3].map(()=>signedEvent(db,stripe,Buffer.from(payload),sig,secret)));
-    assert.deepEqual(events.sort(),["confirmed","duplicate","duplicate"]);
+    const server=receiver(db,stripe,secret);
+    await new Promise((resolve,reject)=>server.once("error",reject).listen(0,"127.0.0.1",resolve));
+    const url="http://127.0.0.1:"+server.address().port+"/api/stripe/webhook";
+    const post=async(body,signature)=> (await fetch(url,{method:"POST",
+      headers:{"Content-Type":"application/json","stripe-signature":signature},body})).status;
+    try {
+      assert.equal(await post(payload+" ",sig),400);
+      assert.equal((await fetch(url)).status,405);
+      const live=JSON.stringify({...JSON.parse(payload),livemode:true});
+      assert.equal(await post(live,stripe.webhooks.generateTestHeaderString({payload:live,secret})),200);
+      assert.equal((await sales(db,"seller1")).count,0);
+      session.automatic_tax.status="failed";
+      assert.equal(await post(payload,sig),503);
+      session.automatic_tax.status="complete";
+      assert.deepEqual(await Promise.all([1,2,3].map(()=>post(payload,sig))),[200,200,200]);
+      assert.equal(await signedEvent(db,stripe,Buffer.from(payload),sig,secret),"duplicate");
+      assert.deepEqual(await sales(db,"seller1"),{count:1,gross:2468,tax:461,net:2007});
+      assert.equal((await sales(db,"other")).count,0);
+    } finally {await new Promise(resolve=>server.close(resolve))}
     const stored=await orders.findOne({number});
     assert.equal(stored.payment.status,"paid");
     assert.equal(stored.status,"confirmed");
