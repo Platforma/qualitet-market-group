@@ -60,4 +60,25 @@ test("private partner catalogs and repeat imports",async t=>{
  assert.equal((await list(b)).length,11);
  assert.deepEqual(await list(c),[]);
  assert.equal((await db.collection("partner_demo_products").countDocuments({status:{$ne:"draft"}})),0);
+ await t.test("factory terms, isolation and live repricing",async()=>{
+   const factory={minimum:10,ownBrand:true,promoted:true,tiers:[{from:50,price:1850},{from:100,price:1600}]};
+   const item={sku:"TOOL",name:"Test",priceGrosze:2000,factory};
+   assert.equal((await post(b+"product",item)).status,400);
+   assert.equal((await post(c+"product",{...item,factory:{...factory,tiers:[{from:9,price:500}]}})).status,400);
+   assert.equal((await post(c+"product",item)).status,200);
+   assert.equal((await post(b+"import",{slug:"fabryka"})).status,200);
+   const request=(quantity,brand="",bps=null)=>post(b+"quote",{sku:"fabryka:TOOL",quantity,brand,bps,unit:1});
+   assert.equal((await post(a+"quote",{sku:"fabryka:TOOL",quantity:20})).status,404);
+   for(const q of [9,10.5,1000001])assert.equal((await request(q)).status,400);
+   for(const [q,unit] of [[10,2000],[49,2000],[50,1850],[99,1850],[100,1600]]){
+     const result=await (await request(q)).json();
+     assert.equal(result.unit,unit);assert.equal(result.gross,q*unit);assert.equal(result.fee,null);
+   }
+   const result=await (await request(100,"Demo",500)).json();
+   assert.equal(result.fee,8000);assert.equal(result.brand,"Demo");assert.equal(result.platform,"QUALITET");
+   assert.equal((await request(100,"Demo",10001)).status,400);
+   assert.equal((await post(c+"product",{...item,priceGrosze:2500,factory:{minimum:10}})).status,200);
+   assert.equal((await request(100,"Demo")).status,400);
+   assert.equal((await (await request(100)).json()).unit,2500);
+ });
 });

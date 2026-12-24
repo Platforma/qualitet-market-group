@@ -12,10 +12,17 @@ article b{flex:1;overflow-wrap:anywhere}#msg{color:#94efda}[hidden]{display:none
 <header><img width="54" height="54" src="data:image/png;base64,LOGO_BASE64" alt="QUALITET">QUALITET PARTNER <small>TEST LOKALNY</small></header>
 <h1 id="title">Partnerzy i sklepy</h1><p id="desc"></p>
 <form id="register" hidden><label>Nazwa firmy<input name="name" required></label><label>Identyfikator<input name="slug" placeholder="np. sklep-test" required></label><label>Rola<select name="role"><option>Producent</option><option>Hurtownia</option><option>Sprzedawca</option></select></label><button>Dodaj profil</button></form>
-<form id="product" hidden><label>Nazwa produktu<input name="name" required></label><label>SKU<input name="sku" required></label><label>Cena brutto (zł)<input type="number" step="0.01" min="0" name="price" required></label><button>Zapisz produkt</button></form>
+<form id="product" hidden><label>Nazwa produktu<input name="name" required></label><label>SKU<input name="sku" required></label><label>Cena brutto (zł)<input type="number" step="0.01" min="0" name="price" required></label>
+<fieldset id="factory" hidden disabled style="width:100%;border:1px solid #55718c;border-radius:12px">
+<legend>Oferta producenta</legend>
+<label>Minimalna liczba sztuk<input name="minimum" type="number" min="1" max="1000000" value="1" required></label>
+<label>Progi ilościowe i ceny brutto w zł (np. 50=18,50; 100=16,00)<input name="tiers" placeholder="Ilości rosną, ceny maleją"></label>
+<label><input style="width:auto;display:inline" type="checkbox" name="ownBrand"> Pozwól na markę sprzedawcy</label>
+<label><input style="width:auto;display:inline" type="checkbox" name="promoted"> Wyróżnij w podglądzie</label>
+</fieldset><button>Zapisz produkt</button></form>
 <form id="import" hidden><label>Katalog dostawcy<select name="slug" id="sources"></select></label><button>Importuj lub odśwież</button></form>
 <p id="msg" role="status"></p><section></section>
-<p>Wersja demonstracyjna. Wszystkie produkty pozostają szkicami. Rabaty dotyczą abonamentu. Panel nie pobiera opłat.</p>
+<p>Wersja demonstracyjna. Wyróżnienie jest bezpłatną symulacją. Zapis istniejącego SKU zastępuje jego warunki. Wszystkie produkty pozostają szkicami. Rabaty dotyczą abonamentu. Panel nie pobiera opłat.</p>
 <script>
 const el=s=>document.querySelector(s);
 function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
@@ -28,10 +35,37 @@ async function refresh(){
   for(const s of d.shops){const line=add(list,"article","");add(line,"b",(s.rank?s.rank+". ":"")+s.name);add(line,"span",s.role+" · "+s.plan.label);add(line,"a","Otwórz panel").href=s.url}
  }else{
   el("#title").textContent=d.name;el("#desc").textContent=d.role+" · "+d.plan.label;
+  el("#factory").disabled=el("#factory").hidden=d.role!=="Producent";
   el("#product").hidden=false;el("#import").hidden=!d.suppliers.length;
   el("#sources").replaceChildren(...d.suppliers.map(s=>new Option(s.name,s.slug)));
   if(!d.items.length)add(list,"p","Katalog jest pusty.");
+  d.items.sort((a,b)=>Number(!!b.factory?.promoted)-Number(!!a.factory?.promoted));
   for(const p of d.items){const line=add(list,"article","");add(line,"b",p.name);add(line,"span",p.sku);
+ if(p.factory){
+  const f=p.factory,pln=n=>(n/100).toFixed(2).replace(".",",")+" zł";
+  if(f.promoted)add(line,"small","Wyróżniona oferta");
+  const box=add(line,"div","");box.style.width="100%";
+  add(box,"p",f.levels.map(l=>"od "+l.from+" szt. × "+pln(l.price)).join(" · "));
+  const input=(label,type,value)=>{
+    const node=add(add(box,"label",label),"input","");node.type=type;node.value=value;return node;
+  };
+  const qty=input("Liczba sztuk","number",f.minimum);qty.min=f.minimum;
+  const brand=f.ownBrand?input("Twoja marka obok QUALITET","text",""):null;
+  const rate=input("Prowizja testowa (%) · opcjonalnie","number","");rate.step="0.01";
+  const calc=add(box,"button","Przelicz ofertę"), result=add(box,"p","");
+  calc.onclick=async()=>{
+    calc.disabled=true;
+    try{
+      const r=await fetch("./quote",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({sku:p.sku,quantity:Number(qty.value),brand:brand?.value||"",bps:rate.value===""?null:Math.round(Number(rate.value)*100)})});
+      if(!r.ok)throw Error();
+      const q=await r.json();
+      result.textContent=["QUALITET",q.brand,q.quantity+" × "+pln(q.unit),pln(q.gross)+" brutto",
+        q.fee===null?"Prowizja nieustalona":"Symulacja prowizji "+pln(q.fee)].filter(Boolean).join(" · ");
+    }catch{result.textContent="Sprawdź minimum, markę i prowizję lub odśwież import."}
+    finally{calc.disabled=false}
+  };
+ }
  if(p.simulation){
   const pln=n=>(n/100).toFixed(2).replace(".",",")+" zł";
   add(line,"span",p.stock===0?"Niedostępny":"Stan: "+p.stock);
@@ -45,6 +79,15 @@ for(const form of document.forms)form.onsubmit=async e=>{
  e.preventDefault();const button=form.querySelector("button");button.disabled=true;
  try{
   const data=Object.fromEntries(new FormData(form));if(form.id==="product")data.priceGrosze=Math.round(Number(data.price)*100);
+  if(form.id==="product"&&!el("#factory").disabled){
+    const tiers=[];
+    for(const entry of data.tiers.split(";").map(v=>v.trim()).filter(Boolean)){
+      const match=entry.match(/^(\d+)\s*=\s*(\d+(?:[.,]\d{1,2})?)$/);
+      if(!match){el("#msg").textContent="Użyj formatu 50=18,50; 100=16,00.";return}
+      tiers.push({from:Number(match[1]),price:Math.round(Number(match[2].replace(",","."))*100)});
+    }
+    data.factory={minimum:Number(data.minimum),tiers,ownBrand:!!data.ownBrand,promoted:!!data.promoted};
+  }
   const r=await fetch("./"+form.id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
   if(!r.ok){el("#msg").textContent=r.status===409?"Identyfikator jest zajęty.":"Sprawdź dane formularza.";return}
   const out=await r.json();el("#msg").textContent=out.processed===undefined?"Zapisano.":"Przetworzono produktów: "+out.processed;

@@ -1,3 +1,4 @@
+import {terms,quote} from "./factory.mjs";
 import {MongoClient} from "mongodb";
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
@@ -38,15 +39,17 @@ export async function partners(db){
     const sku=raw.sku?.trim().toUpperCase();
     if(!sku||sku.length>70||!Number.isSafeInteger(raw.priceGrosze)||raw.priceGrosze<0||raw.priceGrosze>100000000)
       throw Error("product");
+    if(!source&&raw.factory!==undefined&&store.role!=="Producent")throw Error("role");
+    const factory=source?raw.factory??null:store.role==="Producent"?terms(raw.factory,raw.priceGrosze):null;
     const item=normalizeShopProductInput({sku:source?source.slug+":"+sku:sku,name:raw.name,
       price:raw.priceGrosze/100,currency:"PLN",status:"draft"});
     if(!source&&(sku.includes(":")||(store.slug==="dmr-demo"&&sku.startsWith("DMR-"))))throw Error("reserved");
     const storeId=String(store._id),ownerUserId=store.ownerUserId;
-    await products.updateOne({storeId,ownerUserId,sku:item.sku},{$set:{...item,source:source?.slug??null,...(source&&raw.simulation?{stock:raw.stock,simulation:raw.simulation}:{}),
+    await products.updateOne({storeId,ownerUserId,sku:item.sku},{$set:{...item,factory,source:source?.slug??null,...(source&&raw.simulation?{stock:raw.stock,simulation:raw.simulation}:{}),
       updatedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true});
   }
   const list=async store=>products.find({storeId:String(store._id),ownerUserId:store.ownerUserId},
-    {projection:{_id:0,name:1,sku:1,price:1,source:1,stock:1,simulation:1}}).sort({sku:1}).toArray();
+    {projection:{_id:0,name:1,sku:1,price:1,source:1,stock:1,simulation:1,factory:1}}).sort({sku:1}).toArray();
   const key=()=>randomBytes(24).toString("hex");
   const owner=key(),tokens=new Map(),links=new Map();
   function link(store){
@@ -79,6 +82,20 @@ export async function partners(db){
       const chunks=[];let size=0;
       for await(const c of req){if((size+=c.length)>8192)return fail(413);chunks.push(c)}
       const body=JSON.parse(Buffer.concat(chunks).toString());
+      if(store&&route==="quote"&&typeof body.sku==="string"){
+        const row=await products.findOne({storeId:String(store._id),ownerUserId:store.ownerUserId,sku:body.sku});
+        if(!row?.factory)return fail(404);
+        let offer=row.factory;
+        if(row.source){
+          const supplier=await stores.findOne({role:"Producent",slug:row.source});
+          if(!supplier)return fail(404);
+          const fresh=await products.findOne({storeId:String(supplier._id),ownerUserId:supplier.ownerUserId,
+            sku:row.sku.slice(row.source.length+1)});
+          if(!fresh?.factory)return fail(409);
+          offer=fresh.factory;
+        }
+        return json(quote(offer,body.quantity,body.brand,body.bps));
+      }
       if(admin&&route==="register")return json({url:link(await register(body))});
       if(store&&route==="product"){await save(store,body);return json({saved:true})}
       if(store?.role==="Sprzedawca"&&route==="import"&&typeof body.slug==="string"){

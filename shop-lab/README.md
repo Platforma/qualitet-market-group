@@ -42,3 +42,8 @@ Dodaj profil hurtowni lub producenta, wprowadź produkt i SKU. W panelu sprzedaw
 Po uruchomieniu panelu PARTNER dodaj hurtownię dmr-demo. W drugim terminalu z tym samym lokalnym MONGODB_URI uruchom w shop-lab polecenie `node supplier.mjs /ścieżka/demo.json 2300 2000 500 --watch`. Argumenty w punktach bazowych to przykładowy VAT, docelowa marża na sprzedaży netto i prowizja liczona od brutto. To wyłącznie symulacja bez rozliczeń. Korzystaj z fikcyjnego formatu items z ETAPU 10. Nie podłączono API DMR.
 
 W panelu sprzedawcy zaimportuj hurtownię. Proces sprawdza zmiany pliku co minutę, aktualizuje istniejące kopie po SKU. Nowe SKU wymagają ponownego importu w panelu. Odśwież stronę po aktualizacji. Brak produktu w pliku nie usuwa wpisu. Błąd formatu zatrzymuje proces przed zapisem. Operacje MongoDB nie są transakcją, po błędzie zapisu ponów synchronizację. Nie używaj starych stanów do sprzedaży. Bez opcji --watch program wykonuje pojedynczy import.
+
+## Oferty producentów
+Po npm run partner dodaj profil Producent. Podaj cenę bazową brutto za sztukę, minimum i maksymalnie 12 kolejnych progów w formacie 50=18,50; 100=16,00. Cena maleje wraz z ilością. Osiągnięty próg obowiązuje całą partię. Zapis tego samego SKU zastępuje wcześniejsze warunki.
+
+Sprzedawca importuje katalog producenta. Podgląd progów i wyróżnienie to kopia z chwili importu. Ponów import po zmianach. Każda wycena weryfikuje aktualną ofertę źródłową i pozwolenie na własną markę. Opcjonalna prowizja liczona jest od brutto całej partii i zaokrąglana raz do grosza. Wycena nie składa zamówienia, nie rezerwuje stanu i nie pobiera opłat. Wyróżnienie obowiązuje tylko w widoku demonstracyjnym.
