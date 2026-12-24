@@ -67,3 +67,6 @@ Test npm test przyjmuje opcjonalnie TV_TEST_CLIP ze ścieżką do MP4. Sprawdza 
 Uruchom npm run finance z lokalną bazą shop_lab. W dolnej części panelu podaj testowe stawki miesięczne abonamentów sprzedawców i producentów oraz wyróżnień. Model obejmuje profile demonstracyjne poza zawieszonymi. Rabat obejmuje wyłącznie abonament sprzedawcy. Promocje są współdzielone z PARTNER. Wyróżnienie producenta jest liczone raz, bez kopii u sprzedawców.
 
 Model łączy prognozę pełnych stawek bieżących z prowizjami od początku miesiąca według czasu polskiego oraz wartością aktywnych pakietów TV. Nie jest to raport księgowy. Filtry sprzedaży nie zmieniają symulacji całej platformy. Brak stawki dla aktywnej kategorii lub prowizji dla płatności blokuje wyświetlenie łącznej sumy. Stawki z formularza nie są utrwalane i nie uruchamiają obciążeń.
+
+## MASTER CONTROL 360
+Po uruchomieniu npm run id i zalogowaniu kontem owner pulpit pobiera podsumowanie lokalnej bazy co minutę bez przedłużania sesji. Zakres 7 lub 30 dni obejmuje dzień bieżący według czasu polskiego. Liczniki partnerów i kampanii pokazują stan bieżący. Sprawdzenie Ollama odczytuje listę modeli z lokalnego portu 11434. Nie wysyła zapytań do modelu. Alerty widać na otwartym pulpicie.

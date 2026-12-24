@@ -1,3 +1,4 @@
+import {master} from "./master.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MongoMemoryServer} from "mongodb-memory-server-core";
@@ -38,6 +39,22 @@ test("QUALITET ID lab",async t=>{
   const own=await session(0);
   assert.equal((await login(0)).status,401);
   const admin=await session(1),partner=await session(2);
+  await t.test("owner dashboard and failure states",async()=>{
+    assert.equal((await get("/master")).status,401);
+    for(const c of [admin,partner])assert.equal((await get("/master",c)).status,403);
+    const html=await (await get("/",own)).text();
+    assert.match(html,/MASTER CONTROL 360/);
+    assert.ok(html.includes(financePath)&&!html.includes("DEMO_DATA"));
+    const snapshot=await (await get("/master",own)).json();
+    assert.equal(snapshot.daily.length,30);
+    assert.equal(snapshot.partners,0);
+    const failed=await master({databaseName:"shop_lab"},new Date(),async()=>{throw Error()});
+    assert.equal(failed.daily,null);assert.equal(failed.spots,null);assert.ok(failed.alert);
+    await orders.insertOne({sellerId:"a",number:"1",totalGrosze:2468,payment:{mode:"test",currency:"pln",status:"paid",taxGrosze:461,confirmedAt:new Date(now),intent:"pi_demo"}});
+    const report=await master(db,new Date(now),async()=>1);
+    assert.equal(report.daily.at(-1).gross,2468);
+    assert.equal(report.daily.at(-1).fee,null);
+  });
   await t.test("roles and shop isolation",async()=>{
     assert.equal((await get(financePath+"data",own)).status,200);
     assert.equal((await get(tvPath,admin)).status,200);

@@ -1,3 +1,4 @@
+import {master} from "./master.mjs";
 import {createServer} from "node:http";
 import {randomBytes,scrypt,timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
@@ -28,6 +29,10 @@ export async function identity(db,accounts,clock=Date.now){
   }
   const f=panel(db),p=await partners(db),v=tv(db);
   const logo=readFileSync(new URL("./public/branding/icon-512.png",import.meta.url)).toString("base64");
+  const dashboard=readFileSync(new URL("./master.html",import.meta.url),"utf8")
+    .replace("LOGO_DATA",logo).replace("MODE_TEXT","TEST").replace("DEMO_DATA","null")
+    .replace("FIN_PATH",f.key+"/").replace("TV_PATH",v.root).replace("PART_PATH",p.owner)
+    .replace('<div id="actions"></div>','<form method="post" action="/logout"><button>Wyloguj</button></form><form method="post" action="/logout-all"><button>Wyloguj wszystkie moje sesje</button></form>');
   const page=body=>'<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QUALITET ID</title><style>body{background:#091628;color:white;max-width:440px;margin:8vh auto;padding:24px;font:17px system-ui}main{padding:26px;background:#132b44;border-radius:20px}input,a,button{box-sizing:border-box;display:block;width:100%;margin:12px 0;padding:13px;border-radius:10px;font:inherit;border:0}a,button{background:#92efda;color:#10243a;text-decoration:none;cursor:pointer}img{border-radius:15px}</style><main><img width="58" alt="QUALITET" src="data:image/png;base64,'+logo+'"><h1>QUALITET ID</h1><p>Środowisko testowe</p>'+body+'</main></html>';
   const form='<form method="post" action="/login"><label>Login<input name="login" required></label><label>Hasło testowe<input name="password" type="password" required></label><label>Kod z aplikacji<input name="otp" inputmode="numeric" pattern="[0-9]{6}" required></label><button>Zaloguj</button></form>';
   const cookie="qid_"+token().slice(0,16);
@@ -75,10 +80,20 @@ export async function identity(db,accounts,clock=Date.now){
         for(const [key,s] of sessions)if(key===sid||(req.url==="/logout-all"&&s.user===user))sessions.delete(key);
         setCookie("");return redirect();
       }
+      if(req.method==="GET"&&req.url==="/master"){
+        if(!owner)return end(403);
+        const snapshot=await master(db,new Date(now));
+        res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(snapshot));return;
+      }
       if(req.method==="GET"&&req.url==="/"){
         active.last=now;
         const shop=owner?p.owner:staff?null:await p.forUser(user.ownerUserId);
         const count=[...sessions.values()].filter(s=>s.user===user).length;
+        if(owner){
+          const nonce=token();
+          res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+          return end(200,dashboard.replace("NONCE_VALUE",nonce).replace("SESSION_COUNT",String(count)));
+        }
         return end(200,page('<p>'+user.login+' · Aktywne sesje: '+count+'</p>'+
           (owner?'<a href="'+f.key+'/">Finanse i przychody</a>':'')+
           (staff?'<a href="'+v.root+'">TV i reklamy</a>':'')+
