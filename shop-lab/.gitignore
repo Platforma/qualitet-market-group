@@ -1,0 +1,12 @@
+node_modules/
+.cloudflare/
+.next/
+dist/
+src/
+public/
+next-env.d.ts
+.env*
+.dev.vars*
+*.test-api.ts
+*.test-ui.mjs
+runtime-test.capnp

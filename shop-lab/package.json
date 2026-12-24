@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitejs/plugin-rsc": "0.5.37",
+    "cf": "1.4.0",
+    "jsdom": "27.4.0",
+    "mongodb": "6.21.0",
+    "mongodb-memory-server-core": "10.4.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
+    "vinext": "1.4.9",
+    "vite": "8.4.5"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node prepare.mjs && cf build",
+    "test": "node prepare.mjs && node --test shop.test.mjs",
+    "runtime": "npm run build && node runtime.mjs"
+  }
+}
