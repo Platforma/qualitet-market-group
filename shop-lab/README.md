@@ -32,3 +32,8 @@ Test npm test wykorzystuje podpisy SDK, lokalne HTTP, MongoDB i symulację odpow
 W shop-lab po npm ci ustaw MONGODB_URI w formie mongodb://127.0.0.1:27017/shop_lab i uruchom npm run finance. Otwórz prywatny adres z terminala na tym samym komputerze. Nie udostępniaj adresu. Panel czyta test_orders, nie synchronizuje historii Stripe i nie ma logowania OWNER. Używaj tylko na zaufanym komputerze lokalnym. Zatrzymanie procesu unieważnia adres.
 
 Raport pokazuje płatności według daty lokalnego potwierdzenia w strefie Europe/Warsaw. Kwota netto to brutto pomniejszone o zapisany VAT. Prowizja z payment.preview jest symulacją. Duplikat identyfikatora płatności blokuje raport. Test npm test obejmuje tymczasową bazę, lokalny HTTP i jsdom.
+
+## PARTNER 360
+W shop-lab po npm ci ustaw MONGODB_URI na lokalną bazę w formie mongodb://127.0.0.1:27017/shop_lab i uruchom npm run partner. Otwórz adres z terminala. Jest to lokalna symulacja bez logowania. Każdy prywatny link daje dostęp do odpowiedniego panelu do końca procesu. Nie udostępniaj adresów.
+
+Dodaj profil hurtowni lub producenta, wprowadź produkt i SKU. W panelu sprzedawcy wybierz dostawcę i zaimportuj katalog. Ponowienie odświeża nazwy i ceny, bez usuwania brakujących pozycji. Dane pozostają w partner_demo_stores i partner_demo_products. Import obejmuje wyłącznie lokalne szkice demonstracyjne, bez zewnętrznych API. Kolejność promocji liczy tylko profile sprzedawców. Rabat 60% trwa trzy miesiące kalendarzowe od utworzenia profilu w UTC. Panel nie zmienia opłat ani prowizji.

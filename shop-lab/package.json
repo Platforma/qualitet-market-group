@@ -18,8 +18,9 @@
   "type": "module",
   "scripts": {
     "build": "node prepare.mjs && cf build",
-    "test": "node prepare.mjs && node --test shop.test.mjs finance.test.mjs",
+    "test": "node prepare.mjs && node --test shop.test.mjs finance.test.mjs partner.test.mjs",
     "runtime": "npm run build && node runtime.mjs",
-    "finance": "node finance.mjs"
+    "finance": "node finance.mjs",
+    "partner": "node prepare.mjs && node partner.mjs"
   }
 }

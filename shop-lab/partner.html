@@ -1,0 +1,48 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUALITET • Partnerzy</title>
+<style>
+*{box-sizing:border-box}body{max-width:1080px;margin:auto;padding:5vw;background:#091628;color:#f1f7ff;font:16px/1.6 system-ui}
+header,form,article{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{font-weight:750;letter-spacing:1px}img{border-radius:15px}
+small{margin-left:auto;color:#8ce7ce}h1{font-size:clamp(28px,5vw,46px);margin-bottom:0}p{color:#bed1e5}
+form,article{background:#122741;padding:20px;border-radius:16px;border:1px solid #2d4866;margin-bottom:12px}
+form{align-items:end}label{flex:1;min-width:145px}input,select,button,a{font:inherit;border:1px solid #55718c;border-radius:10px;padding:10px;background:#0b1b30;color:white}
+input,select{width:100%;display:block}button,a{background:#96efd8;color:#07253a;font-weight:650;cursor:pointer;text-decoration:none}
+article b{flex:1;overflow-wrap:anywhere}#msg{color:#94efda}[hidden]{display:none}
+</style>
+<header><img width="54" height="54" src="data:image/png;base64,LOGO_BASE64" alt="QUALITET">QUALITET PARTNER <small>TEST LOKALNY</small></header>
+<h1 id="title">Partnerzy i sklepy</h1><p id="desc"></p>
+<form id="register" hidden><label>Nazwa firmy<input name="name" required></label><label>Identyfikator<input name="slug" placeholder="np. sklep-test" required></label><label>Rola<select name="role"><option>Producent</option><option>Hurtownia</option><option>Sprzedawca</option></select></label><button>Dodaj profil</button></form>
+<form id="product" hidden><label>Nazwa produktu<input name="name" required></label><label>SKU<input name="sku" required></label><label>Cena brutto (zł)<input type="number" step="0.01" min="0" name="price" required></label><button>Zapisz produkt</button></form>
+<form id="import" hidden><label>Katalog dostawcy<select name="slug" id="sources"></select></label><button>Importuj lub odśwież</button></form>
+<p id="msg" role="status"></p><section></section>
+<p>Wersja demonstracyjna. Wszystkie produkty pozostają szkicami. Rabaty dotyczą abonamentu. Panel nie pobiera opłat.</p>
+<script>
+const el=s=>document.querySelector(s);
+function add(parent,tag,text){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+async function refresh(){
+ const res=await fetch("./data");if(!res.ok)throw Error();
+ const d=await res.json(),list=el("section");list.replaceChildren();
+ if(d.shops){
+  el("#register").hidden=false;
+  el("#desc").textContent="Profile testowe: "+d.shops.length+" · Pierwsze 10 bez abonamentu, kolejne 10 z rabatem 60% przez 3 miesiące.";
+  for(const s of d.shops){const line=add(list,"article","");add(line,"b",(s.rank?s.rank+". ":"")+s.name);add(line,"span",s.role+" · "+s.plan.label);add(line,"a","Otwórz panel").href=s.url}
+ }else{
+  el("#title").textContent=d.name;el("#desc").textContent=d.role+" · "+d.plan.label;
+  el("#product").hidden=false;el("#import").hidden=!d.suppliers.length;
+  el("#sources").replaceChildren(...d.suppliers.map(s=>new Option(s.name,s.slug)));
+  if(!d.items.length)add(list,"p","Katalog jest pusty.");
+  for(const p of d.items){const line=add(list,"article","");add(line,"b",p.name);add(line,"span",p.sku);add(line,"strong",p.price.toLocaleString("pl-PL",{style:"currency",currency:"PLN"}))}
+ }
+}
+for(const form of document.forms)form.onsubmit=async e=>{
+ e.preventDefault();const button=form.querySelector("button");button.disabled=true;
+ try{
+  const data=Object.fromEntries(new FormData(form));if(form.id==="product")data.priceGrosze=Math.round(Number(data.price)*100);
+  const r=await fetch("./"+form.id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  if(!r.ok){el("#msg").textContent=r.status===409?"Identyfikator jest zajęty.":"Sprawdź dane formularza.";return}
+  const out=await r.json();el("#msg").textContent=out.processed===undefined?"Zapisano.":"Przetworzono produktów: "+out.processed;
+  form.reset();await refresh()
+ }catch{el("#msg").textContent="Nie udało się odświeżyć danych."}finally{button.disabled=false}
+};
+refresh().catch(()=>el("#msg").textContent="Panel niedostępny.");
+</script></html>
