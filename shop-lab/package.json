@@ -7,6 +7,7 @@
     "jsdom": "27.4.0",
     "mongodb": "6.21.0",
     "mongodb-memory-server-core": "10.4.3",
+    "otpauth": "9.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-server-dom-webpack": "19.3.1",
@@ -18,10 +19,11 @@
   "type": "module",
   "scripts": {
     "build": "node prepare.mjs && cf build",
-    "test": "node prepare.mjs && node --test shop.test.mjs finance.test.mjs partner.test.mjs tv.test.mjs",
+    "test": "node prepare.mjs && node --test shop.test.mjs finance.test.mjs partner.test.mjs tv.test.mjs id.test.mjs",
     "runtime": "npm run build && node runtime.mjs",
-    "finance": "node finance.mjs",
-    "partner": "node prepare.mjs && node partner.mjs",
-    "tv": "node prepare.mjs && node tv.mjs"
+    "finance": "npm run id",
+    "partner": "npm run id",
+    "tv": "npm run id",
+    "id": "node prepare.mjs && node id.mjs"
   }
 }

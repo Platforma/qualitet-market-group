@@ -32,7 +32,7 @@ async function refresh(){
  if(d.shops){
   el("#register").hidden=false;
   el("#desc").textContent="Profile testowe: "+d.shops.length+" · Pierwsze 10 bez abonamentu, kolejne 10 z rabatem 60% przez 3 miesiące.";
-  for(const s of d.shops){const line=add(list,"article","");add(line,"b",(s.rank?s.rank+". ":"")+s.name);add(line,"span",s.role+" · "+s.plan.label);add(line,"a","Otwórz panel").href=s.url}
+  for(const s of d.shops){const line=add(list,"article","");add(line,"b",(s.rank?s.rank+". ":"")+s.name);add(line,"code",s.ownerUserId);add(line,"span",s.role+" · "+s.plan.label);add(line,"a","Otwórz panel").href=s.url}
  }else{
   el("#title").textContent=d.name;el("#desc").textContent=d.role+" · "+d.plan.label;
   el("#factory").disabled=el("#factory").hidden=d.role!=="Producent";

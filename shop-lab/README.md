@@ -1,3 +1,11 @@
+## QUALITET ID – lokalny dostęp do paneli
+
+Uruchamianie paneli przez npm run finance, partner lub tv otwiera teraz tę samą bramę co npm run id. Użyj jednego procesu. Wcześniejsze opisy prywatnych adresów dotyczą starszej wersji. Do wykonania testów npm test wystarcza lokalny mongod opisany poniżej. Konta testowe powstają w pamięci na potrzeby testu i wygasają z procesem.
+
+Do interaktywnego uruchomienia w zaufanym środowisku wymagane są MONGODB_URI lokalnego shop_lab oraz QUALITET_LAB_USERS jako tablica JSON dostarczona przez prywatne środowisko procesu. Każdy profil wymaga login (2–64 małych liter ASCII, cyfr lub znaków ._-), role (owner, admin lub partner), salt i hash z passwordRecord z id.mjs oraz unikalnego secret TOTP (32 znaki Base32, SHA1, 6 cyfr co 30 sekund). Partner wymaga ownerUserId pokazanego właścicielowi w PARTNER. Minimum jeden profil owner. Używaj tylko odrębnych danych demonstracyjnych. Nie zapisuj haseł ani sekretów w repozytorium.
+
+Właściciel ma dostęp do trzech paneli, administrator do TV, a partner do własnego profilu. Wylogowanie wszystkich sesji dotyczy bieżącego konta. Sesja wygasa po 15 minutach bezczynności lub po 8 godzinach. Pięć kolejnych błędów wstrzymuje logowanie dla całej lokalnej instancji na minutę. HTTP tylko na 127.0.0.1. To nie jest publiczna usługa OIDC. Brak odzyskiwania kont i samodzielnej rejestracji drugiego składnika. Nie uruchamiaj na współdzielonym komputerze.
+
 # QUALITET Shop na Cloudflare – próba lokalna
 
 W katalogu shop-lab użyj Node 24 i npm ci. npm run runtime buduje projekt i uruchamia lokalny test workerd. Wymaga systemu Linux. Skrypt prepare.mjs odtwarza kopie wybranych plików z apps/shop-qualitetmarket. Edytuj oryginały w aplikacji, a nie wygenerowane kopie.

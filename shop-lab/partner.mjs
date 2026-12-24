@@ -1,9 +1,7 @@
 import {terms,quote} from "./factory.mjs";
-import {MongoClient} from "mongodb";
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {pathToFileURL} from "node:url";
 import {normalizeCreateStoreInput} from "./src/models/store.ts";
 import {normalizeShopProductInput} from "./src/models/product.ts";
 
@@ -56,7 +54,7 @@ export async function partners(db){
     res.setHeader("Cache-Control","no-store");
     res.setHeader("Referrer-Policy","no-referrer");
     res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
-    const host="127.0.0.1:"+server.address().port;
+    const host="127.0.0.1:"+req.socket.localPort;
     const [,token,route,...extra]=req.url.split("/");
     const store=tokens.get(token),admin=token===owner;
     const fail=n=>res.writeHead(n).end();
@@ -64,7 +62,7 @@ export async function partners(db){
     if(req.headers.host!==host||extra.length||(!store&&!admin))return fail(404);
     try{
       if(req.method==="GET"&&route==="")return res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"}).end(html);
-      const info=s=>({name:s.name,role:s.role,slug:s.slug,rank:s.rank,plan:s.rank?plan(s.rank,s.createdAt):{label:"Profil dostawcy"}});
+      const info=s=>({ownerUserId:s.ownerUserId,name:s.name,role:s.role,slug:s.slug,rank:s.rank,plan:s.rank?plan(s.rank,s.createdAt):{label:"Profil dostawcy"}});
       if(req.method==="GET"&&route==="data"){
         if(admin)return json({shops:(await stores.find().sort({rank:1}).toArray()).map(s=>({...info(s),url:link(s)}))});
         return json({...info(store),items:await list(store),suppliers:store.role==="Sprzedawca"?
@@ -100,13 +98,7 @@ export async function partners(db){
       return fail(403);
     }catch(e){return fail(e.code===11000?409:400)}
   });
-  return {server,owner:"/"+owner+"/"};
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const uri=process.env.MONGODB_URI;
-  if(!/^mongodb:\/\/127\.0\.0\.1:\d{1,5}\/shop_lab$/.test(uri??""))throw Error("Local shop_lab required");
-  const client=await new MongoClient(uri,{directConnection:true,serverSelectionTimeoutMS:3000}).connect();
-  const {server,owner}=await partners(client.db("shop_lab"));
-  server.listen(0,"127.0.0.1",()=>console.log("http://127.0.0.1:"+server.address().port+owner));
-  for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>server.close(()=>client.close()));
+  return {server,scope:path=>tokens.get(path.split("/")[1])?.ownerUserId,
+    forUser:async user=>{const s=await stores.findOne({ownerUserId:user,status:"draft"});return s?link(s):null},
+    owner:"/"+owner+"/"};
 }

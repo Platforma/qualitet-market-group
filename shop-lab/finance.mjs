@@ -1,9 +1,7 @@
 import {plan} from "./plans.mjs";
-import {MongoClient} from "mongodb";
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {pathToFileURL} from "node:url";
 
 const clock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Warsaw",dateStyle:"short",timeStyle:"medium"});
 export async function finance(db){
@@ -60,7 +58,7 @@ export function panel(db){
     res.setHeader("Referrer-Policy","no-referrer");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'");
-    if(req.headers.host!=="127.0.0.1:"+server.address().port||req.method!=="GET")return res.writeHead(403).end();
+    if(req.headers.host!=="127.0.0.1:"+req.socket.localPort||req.method!=="GET")return res.writeHead(403).end();
     if(req.url===key+"/")return res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"}).end(html);
     if(req.url!==key+"/data"&&req.url!==key+"/revenue")return res.writeHead(404).end();
     try{
@@ -69,12 +67,4 @@ export function panel(db){
     }catch{res.writeHead(503).end()}
   });
   return {server,key};
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const uri=process.env.MONGODB_URI;
-  if(!/^mongodb:\/\/127\.0\.0\.1:\d{1,5}\/shop_lab$/.test(uri??""))throw Error("Local shop_lab URI required");
-  const client=await new MongoClient(uri,{directConnection:true,serverSelectionTimeoutMS:3000}).connect();
-  const {server,key}=panel(client.db("shop_lab"));
-  server.listen(0,"127.0.0.1",()=>console.log("http://127.0.0.1:"+server.address().port+key+"/"));
-  for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>server.close(()=>client.close()));
 }

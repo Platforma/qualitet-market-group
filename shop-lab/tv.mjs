@@ -1,8 +1,7 @@
-import {MongoClient,ObjectId} from "mongodb";
+import {ObjectId} from "mongodb";
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {pathToFileURL} from "node:url";
 
 export function monthEnd(start){
   const end=new Date(start);
@@ -21,7 +20,7 @@ export function tv(db,clock=()=>new Date()){
   const html=readFileSync(new URL("./tv.html",import.meta.url));
   const active=()=>({approved:true,start:{$lte:clock()},end:{$gt:clock()}});
   const server=createServer(async(req,res)=>{
-    const host="127.0.0.1:"+server.address().port;
+    const host="127.0.0.1:"+req.socket.localPort;
     res.setHeader("Cache-Control","private, no-store");
     res.setHeader("Referrer-Policy","no-referrer");
     res.setHeader("X-Content-Type-Options","nosniff");
@@ -103,12 +102,4 @@ export function tv(db,clock=()=>new Date()){
     }catch{if(!res.headersSent)fail(400)}
   });
   return {server,root};
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const uri=process.env.MONGODB_URI;
-  if(!/^mongodb:\/\/127\.0\.0\.1:\d{1,5}\/shop_lab$/.test(uri??""))throw Error("Local shop_lab required");
-  const client=await new MongoClient(uri,{directConnection:true,serverSelectionTimeoutMS:3000}).connect();
-  const {server,root}=tv(client.db("shop_lab"));
-  server.listen(0,"127.0.0.1",()=>console.log("http://127.0.0.1:"+server.address().port+root));
-  for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>server.close(()=>client.close()));
 }
