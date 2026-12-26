@@ -1,0 +1,1 @@
+document.getElementById('draft').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);document.getElementById('draft-output').value=String(f.get('topic'))+'\n\n'+String(f.get('message'));document.getElementById('draft-status').textContent='Przygotowano tre??. Wiadomo?? nie zosta?a wys?ana.';});
