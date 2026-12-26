@@ -1,0 +1,33 @@
+name: Shop MongoDB security repair candidate (no deploy)
+on:
+  push:
+    branches: [audit/master-final-360-20261226]
+    paths: ['.github/workflows/shop-mongodb-repair.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/shop-qualitetmarket
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm install mongodb@8.0.0 --save-exact --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shop-mongodb-verified-candidate
+          path: |
+            apps/shop-qualitetmarket/package.json
+            apps/shop-qualitetmarket/package-lock.json
+          retention-days: 7
