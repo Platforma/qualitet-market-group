@@ -1,0 +1,1 @@
+Draft only. Verify legal identity, email, actual data processing, consumer and marketplace terms, visual/mobile accessibility and functional tests before deployment. Existing catalog/contact integrations intentionally not active in this preview. Remove noindex only at approved release.
