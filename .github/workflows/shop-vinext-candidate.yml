@@ -1,0 +1,66 @@
+name: Shop Cloudflare vinext candidate (no deploy)
+on:
+  push:
+    branches: [audit/master-final-360-20261226]
+    paths: ['.github/workflows/shop-vinext-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/shop-qualitetmarket
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Check and initialize vinext
+        run: |
+          VERSION=$(npm view vinext version)
+          echo "vinext version: $VERSION"
+          npx --yes "vinext@$VERSION" check
+          npx --yes "vinext@$VERSION" init --platform=cloudflare --name qualitet-shop --cdn-cache=none --data-cache=none --image-optimization=none
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build:vinext
+      - name: Smoke test built Worker without credentials
+        run: |
+          npm run start:vinext -- --port 4391 > /tmp/shop-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 3 http://127.0.0.1:4391/ -o /tmp/shop-home.html; then break; fi
+            sleep 2
+          done
+          test -s /tmp/shop-home.html
+          curl -fsS --max-time 10 http://127.0.0.1:4391/login -o /tmp/shop-login.html
+          test -s /tmp/shop-login.html
+          code=$(curl -sS --max-time 15 -o /tmp/shop-catalog.json -w '%{http_code}' http://127.0.0.1:4391/api/public/catalog)
+          test "$code" = 503
+      - name: Export candidate source changes
+        run: |
+          git status --short
+          git diff --stat
+          for f in package.json package-lock.json cloudflare.config.ts vite.config.ts vite.config.mts vite.config.js tsconfig.json tsconfig.next.json eslint.config.mjs .gitignore; do
+            if test -f "$f"; then
+              echo "MANIFEST_BEGIN:$f"
+              base64 -w 120 "$f"
+              echo "MANIFEST_END:$f"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shop-vinext-candidate
+          path: |
+            apps/shop-qualitetmarket/package*.json
+            apps/shop-qualitetmarket/cloudflare.config.ts
+            apps/shop-qualitetmarket/vite.config.*
+            apps/shop-qualitetmarket/tsconfig*.json
+          retention-days: 7
