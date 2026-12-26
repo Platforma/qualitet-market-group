@@ -1,0 +1,29 @@
+name: Shop Cloudflare preparation checks (no deploy)
+on:
+  workflow_dispatch:
+  push:
+    branches: [audit/master-final-360-20261226]
+    paths:
+      - 'apps/shop-qualitetmarket/**'
+      - '.github/workflows/shop-cloudflare-check.yml'
+permissions:
+  contents: read
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/shop-qualitetmarket
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/shop-qualitetmarket/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build
