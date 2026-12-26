@@ -24,6 +24,13 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run build
+      - name: Export verified public manifests to log
+        run: |
+          for f in package.json package-lock.json; do
+            echo "MANIFEST_BEGIN:$f"
+            base64 -w 120 "$f"
+            echo "MANIFEST_END:$f"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: shop-mongodb-verified-candidate
