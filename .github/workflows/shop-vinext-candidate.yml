@@ -45,7 +45,7 @@ jobs:
         run: npm run build:vinext
       - name: Smoke test built Worker without credentials
         run: |
-          npm run start:vinext -- --port 4391 > /tmp/shop-preview.log 2>&1 &
+          npm run start:vinext -- --host 127.0.0.1 --port 4391 --strictPort > /tmp/shop-preview.log 2>&1 &
           pid=$!
           trap 'rc=$?; echo "--- Worker preview log ---"; cat /tmp/shop-preview.log || true; kill "$pid" 2>/dev/null || true; exit "$rc"' EXIT
           for i in $(seq 1 40); do
