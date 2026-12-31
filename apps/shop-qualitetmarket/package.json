@@ -12,22 +12,38 @@
     "build:server": "tsc -p tsconfig.json",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.next.json && tsc --noEmit -p tsconfig.json",
-    "auth:hash-password": "node scripts/generate-shop-password-hash.mjs"
+    "typecheck": "tsc --noEmit -p tsconfig.next.json && tsc --noEmit -p tsconfig.json --module ESNext --moduleResolution Bundler",
+    "auth:hash-password": "node scripts/generate-shop-password-hash.mjs",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
+    "@vinext/cloudflare": "^1.5.1",
     "mongodb": "8.0.0",
     "next": "16.5.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-server-dom-webpack": "^19.3.1",
+    "vinext": "^1.4.9"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@eslint/js": "^9.0.0",
     "@types/node": "^20.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.4.0",
     "eslint": "^9.0.0",
     "typescript": "^5.0.0",
-    "typescript-eslint": "^8.0.0"
+    "typescript-eslint": "^8.0.0",
+    "vite": "^8.4.6"
+  },
+  "type": "module",
+  "overrides": {
+    "ws": "8.23.2"
   }
 }
