@@ -40,14 +40,17 @@ jobs:
         run: |
           npm pkg set 'scripts.typecheck=tsc --noEmit -p tsconfig.next.json && tsc --noEmit -p tsconfig.json --module ESNext --moduleResolution Bundler'
           npm run typecheck
-      - run: npm run build:vinext
+      - name: Build Cloudflare Worker
+        id: build
+        run: npm run build:vinext
       - name: Smoke test built Worker without credentials
         run: |
           npm run start:vinext -- --port 4391 > /tmp/shop-preview.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'rc=$?; echo "--- Worker preview log ---"; cat /tmp/shop-preview.log || true; kill "$pid" 2>/dev/null || true; exit "$rc"' EXIT
           for i in $(seq 1 40); do
             if curl -fsS --max-time 3 http://127.0.0.1:4391/ -o /tmp/shop-home.html; then break; fi
+            kill -0 "$pid" 2>/dev/null || { echo "Worker preview process exited"; exit 1; }
             sleep 2
           done
           test -s /tmp/shop-home.html
@@ -56,6 +59,7 @@ jobs:
           code=$(curl -sS --max-time 15 -o /tmp/shop-catalog.json -w '%{http_code}' http://127.0.0.1:4391/api/public/catalog)
           test "$code" = 503
       - name: Export candidate source changes
+        if: always() && steps.build.outcome == 'success'
         run: |
           git status --short
           git diff --stat
@@ -67,6 +71,7 @@ jobs:
             fi
           done
       - uses: actions/upload-artifact@v4
+        if: always() && steps.build.outcome == 'success'
         with:
           name: shop-vinext-candidate
           path: |
