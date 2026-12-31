@@ -8,10 +8,13 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: apps/shop-qualitetmarket
+    env:
+      SHOP_D1_DATABASE_ID: "00000000-0000-4000-8000-000000000360"
+      SHOP_D1_STORE_ID: "000000000000000000000360"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,4 +25,54 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: node --check scripts/export-public-catalog.mjs
-      - run: node --test tests/d1-sync.test.mjs tests/d1-sync-miniflare.test.mjs
+      - run: node --test tests/d1-sync.test.mjs
+      - name: Seed isolated local D1
+        run: |
+          npx --no-install cf d1 raw "$SHOP_D1_DATABASE_ID" --sql="$(cat migrations/0001_public_catalog.sql)" --local
+          npx --no-install cf d1 raw "$SHOP_D1_DATABASE_ID" --sql="$(cat tests/d1-fixture.sql)" --local
+      - name: Generate transient local-only test route
+        run: |
+          test ! -e src/pages/api/public/d1-sync-test.ts
+          # Copy only the pure functions unchanged into the transient test module.
+          sed -n '/^export const MAX_PRODUCTS/,/^\/\/ No cloud API calls/{/^\/\/ No cloud API calls/d;p;}' scripts/d1-catalog-sync.mjs > src/pages/api/public/d1-sync-test-core.mjs
+          cat > src/pages/api/public/d1-sync-test.ts <<'EOF'
+          import { getD1CatalogContext } from "../../../server/shop-d1-runtime";
+          import { prepareSync } from "./d1-sync-test-core.mjs";
+          export default async function handler(req, res) {
+            const ctx = getD1CatalogContext();
+            const id = "000000000000000000000360", other = "000000000000000000000361";
+            if (req.method !== "POST" || !ctx || ctx.storeId !== id) return res.status(404).end();
+            const db = ctx.db;
+            const product = (n) => ({id:String(n).padStart(24,"0"),storeId:id,name:"ŻÓŁTA TEST",description:"TEST",status:"active",currency:"PLN",price:49.9});
+            const snapshot = (products) => ({version:1,complete:true,store:{id,domain:"shop-qualitetmarket.org",status:"active"},products});
+            const apply = p => db.batch(p.statements.map(s=>db.prepare(s.sql).bind(...s.params)));
+            const plan = prepareSync(snapshot([product(1),product(6)]));
+            await apply(plan); await apply(plan);
+            const check = async () => (await db.prepare("SELECT id,price_grosze FROM products WHERE store_id=? AND status='active' ORDER BY id").bind(id).all()).results;
+            const before = await check();
+            let rejected = false;
+            try { await apply(prepareSync(snapshot([product(5)]))); } catch { rejected = true; }
+            const after = await check();
+            const foreign = await db.prepare("SELECT status FROM products WHERE store_id=?").bind(other).first();
+            const ok = rejected && JSON.stringify(before)===JSON.stringify(after) && before.length===2 && before[0].id===product(1).id && before[1].id===product(6).id && before.every(r=>r.price_grosze===4990) && foreign?.status==="active";
+            return res.status(ok?200:500).json({ok,rejected,before,after,foreign});
+          }
+          EOF
+      - run: npm run build:vinext
+      - name: Verify D1 transaction, rollback and public catalog via local Worker
+        run: |
+          npm run start:vinext -- --host 127.0.0.1 --port 4391 --strictPort > /tmp/shop-d1-sync-preview.log 2>&1 &
+          pid=$!
+          trap 'rc=$?; cat /tmp/shop-d1-sync-preview.log || true; kill "$pid" 2>/dev/null || true; exit "$rc"' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 3 http://127.0.0.1:4391/api/public/catalog -o /tmp/before.json; then break; fi
+            kill -0 "$pid" 2>/dev/null || exit 1
+            sleep 2
+          done
+          test -s /tmp/before.json
+          curl --fail-with-body -sS -X POST http://127.0.0.1:4391/api/public/d1-sync-test | tee /tmp/sync-test.json
+          jq -e '.ok == true and .rejected == true' /tmp/sync-test.json
+          curl -fsS http://127.0.0.1:4391/api/public/catalog | jq -e '.products|length == 2 and map(.priceGrosze) == [4990,4990]'
+      - name: Remove transient route
+        if: always()
+        run: rm -f src/pages/api/public/d1-sync-test.ts src/pages/api/public/d1-sync-test-core.mjs
