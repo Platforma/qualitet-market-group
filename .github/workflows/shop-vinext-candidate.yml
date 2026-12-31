@@ -21,14 +21,19 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - name: Verify original Next.js type configuration
+        run: npm run typecheck
       - name: Check and initialize vinext
         run: |
-          VERSION=$(npm view vinext version)
+          VERSION=1.4.9
           echo "vinext version: $VERSION"
           npx --yes "vinext@$VERSION" check
           npx --yes "vinext@$VERSION" init --platform=cloudflare --name qualitet-shop --cdn-cache=none --data-cache=none --image-optimization=none
       - run: npm audit --omit=dev --audit-level=high
-      - run: npm run typecheck
+      - name: Adapt typecheck to Vinext ESM bundling
+        run: |
+          npm pkg set 'scripts.typecheck=tsc --noEmit -p tsconfig.next.json && tsc --noEmit -p tsconfig.json --module ESNext --moduleResolution Bundler'
+          npm run typecheck
       - run: npm run build:vinext
       - name: Smoke test built Worker without credentials
         run: |
