@@ -1,0 +1,61 @@
+name: Shop D1 catalog integration (local only)
+on:
+  push:
+    branches: [test/shop-d1-catalog-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  d1-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/shop-qualitetmarket
+    env:
+      SHOP_D1_DATABASE_ID: "00000000-0000-4000-8000-000000000360"
+      SHOP_D1_STORE_ID: "000000000000000000000360"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: node --experimental-strip-types --test tests/d1-sqlite.test.mts
+      - name: Seed only local D1
+        run: |
+          npx --no-install cf d1 raw "$SHOP_D1_DATABASE_ID" --sql="$(cat migrations/0001_public_catalog.sql)" --local
+          npx --no-install cf d1 raw "$SHOP_D1_DATABASE_ID" --sql="$(cat tests/d1-fixture.sql)" --local
+      - run: npm run build:vinext
+      - name: Test built Worker via HTTP with local D1
+        run: |
+          npm run start:vinext -- --host 127.0.0.1 --port 4391 --strictPort > /tmp/shop-d1-preview.log 2>&1 &
+          pid=$!
+          trap 'rc=$?; cat /tmp/shop-d1-preview.log || true; kill "$pid" 2>/dev/null || true; exit "$rc"' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 3 http://127.0.0.1:4391/ -o /tmp/shop-home.html; then break; fi
+            kill -0 "$pid" 2>/dev/null || exit 1
+            sleep 2
+          done
+          test -s /tmp/shop-home.html
+          curl -fsS http://127.0.0.1:4391/login -o /tmp/shop-login.html
+          curl --fail-with-body -sS http://127.0.0.1:4391/api/public/catalog | tee /tmp/shop-catalog.json
+          jq -e '.products|length == 2 and map(.priceGrosze) == [4990,9999]' /tmp/shop-catalog.json
+          curl -fsS --get --data-urlencode 'q=ŻÓŁTA' http://127.0.0.1:4391/api/public/catalog | jq -e '.products|length == 1 and .[0].priceGrosze == 9999'
+          curl -fsS --get --data-urlencode 'product=000000000000000000000003' http://127.0.0.1:4391/api/public/catalog | jq -e '.products|length == 0'
+          curl -fsS --get --data-urlencode "q=' OR 1=1 --" http://127.0.0.1:4391/api/public/catalog | jq -e '.products|length == 0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:4391/api/public/catalog?product=invalid')" = 400
+      - name: Upload local test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shop-d1-local-evidence
+          path: |
+            /tmp/shop-d1-preview.log
+            /tmp/shop-catalog.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,18 +1,26 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { ObjectId } from "mongodb";
 import { getShopDatabase } from "../../../server/mongodb";
+import { getD1CatalogContext } from "../../../server/shop-d1-runtime";
+import { readD1Catalog } from "../../../server/shop-d1-catalog";
 export default async function handler(req: NextApiRequest,res: NextApiResponse) {
   res.setHeader("Access-Control-Allow-Origin","https://qualitet-market.com");
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET"){res.setHeader("Allow","GET");return res.status(405).end();}
-  const id=process.env.PUBLIC_STORE_ID;
-  if(!id || !/^[a-f0-9]{24}$/i.test(id)) return res.status(503).json({error:"Katalog niedostępny"});
   try {
+    const productId = typeof req.query.product === "string" ? req.query.product : "";
+    const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+    const d1 = getD1CatalogContext();
+    if (d1) {
+      if (productId && !/^[a-f0-9]{24}$/i.test(productId)) return res.status(400).json({error:"Nieprawidłowy produkt"});
+      const products = await readD1Catalog(d1, productId, query);
+      return products === null ? res.status(503).json({error:"Katalog niedostępny"}) : res.status(200).json({products});
+    }
+    const id=process.env.PUBLIC_STORE_ID;
+    if(!id || !/^[a-f0-9]{24}$/i.test(id)) return res.status(503).json({error:"Katalog niedostępny"});
     const db=await getShopDatabase();
     const store=await db.collection("stores").findOne({_id:new ObjectId(id),status:"active",domain:"shop-qualitetmarket.org"});
     if(!store)return res.status(503).json({error:"Katalog niedostępny"});
-    const productId = typeof req.query.product === "string" ? req.query.product : "";
-    const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
     if (productId && !/^[a-f0-9]{24}$/i.test(productId)) return res.status(400).json({error:"Nieprawidłowy produkt"});
     const tokens = query.split(/\s+/).filter(Boolean).slice(0, 8).map(token =>
       new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));

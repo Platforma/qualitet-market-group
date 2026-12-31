@@ -1,0 +1,6 @@
+# QUALITET Shop — D1 public catalog test
+Isolated test branch, no deployment. MongoDB remains unchanged and is the default backend for Node/Next and for the Worker without D1 configuration.
+The Cloudflare variant uses a D1 binding only if SHOP_D1_DATABASE_ID and SHOP_D1_STORE_ID are provided at build time. The test Worker name is qualitet-shop-d1-test; there are no custom domains or routes. Use only a local UUID in CI; never deploy this test config.
+Schema stores only public catalog fields with integer prices in grosze. Import must generate NFC-normalized lowercase Polish name_search and description_search fields and preserve Mongo ObjectId as lowercase 24-character text. No automatic synchronization or production data import is implemented.
+Test fixture is synthetic; it checks catalog filtering, tenant isolation, literal search, and a synthetic order total. It is not a checkout or payment implementation. Admin, authentication, contact, and order processing remain on the existing MongoDB path.
+Before production: confirm Workers Free billing, create separate EU D1 database, establish approved catalog import/sync and validate contents, test actual Worker and admin flows, complete outstanding dependency/security review, and obtain approval for custom domains. Do not mix test and production data.
